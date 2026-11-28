@@ -152,4 +152,29 @@ public class Evento extends BaseEntity {
             this.dataHora = LocalDateTime.of(this.data, this.horaInicio);
         }
     }
+
+    @PrePersist
+    @PreUpdate
+    public void ensureDefaults() {
+        if (this.descricao == null || this.descricao.isBlank()) {
+            this.descricao = (this.observacoes != null && !this.observacoes.isBlank())
+                ? this.observacoes
+                : (this.titulo != null ? this.titulo : "Evento");
+        }
+        if (this.status == null || this.status.isBlank()) {
+            this.status = "PENDENTE";
+        }
+        if (this.categoria == null || this.categoria.isBlank()) {
+            this.categoria = "Consulta";
+        }
+        if (this.data == null) {
+            this.data = java.time.LocalDate.now();
+        }
+        if (this.horaInicio == null) {
+            this.horaInicio = java.time.LocalTime.of(9, 0);
+        }
+        if (this.dataHora == null && this.data != null && this.horaInicio != null) {
+            this.dataHora = LocalDateTime.of(this.data, this.horaInicio);
+        }
+    }
 }

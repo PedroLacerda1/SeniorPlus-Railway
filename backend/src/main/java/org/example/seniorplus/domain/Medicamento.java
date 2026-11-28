@@ -55,6 +55,20 @@ public class Medicamento extends BaseEntity {
 
     private int intervaloMinutos;
 
+    @PrePersist
+    @PreUpdate
+    public void ensureDefaults() {
+        if (this.dataInicio == null) {
+            this.dataInicio = LocalDate.now();
+        }
+        if (this.formaAdministracao == null || this.formaAdministracao.isBlank()) {
+            this.formaAdministracao = "Oral";
+        }
+        if (this.nomeUsuario == null || this.nomeUsuario.isBlank()) {
+            this.nomeUsuario = "Idoso";
+        }
+    }
+
 
     public Medicamento() {
     }

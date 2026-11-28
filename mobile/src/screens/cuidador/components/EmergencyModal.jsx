@@ -9,6 +9,8 @@ import {
   TextInput,
   Linking,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../contexts/ThemeContext';
@@ -68,30 +70,38 @@ export default function EmergencyModal({
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <View style={styles.backdrop}>
-        <View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: colors.cardBackground,
-              borderColor: colors.cardBorder,
-            },
-          ]}
-        >
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={styles.titleRow}>
-              <View style={styles.sosBadge}>
-                <Feather name="alert-triangle" size={18} color="#ffffff" />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.keyboardContainer}
+      >
+        <View style={styles.backdrop}>
+          <View
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: colors.cardBackground,
+                borderColor: colors.cardBorder,
+              },
+            ]}
+          >
+            {/* Header */}
+            <View style={styles.header}>
+              <View style={styles.titleRow}>
+                <View style={styles.sosBadge}>
+                  <Feather name="alert-triangle" size={18} color="#ffffff" />
+                </View>
+                <Text style={[styles.title, { color: colors.text }]}>Central de Emergência</Text>
               </View>
-              <Text style={[styles.title, { color: colors.text }]}>Central de Emergência</Text>
+              <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+                <Feather name="x" size={22} color={colors.text} />
+              </TouchableOpacity>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Feather name="x" size={22} color={colors.text} />
-            </TouchableOpacity>
-          </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.content}
+              keyboardShouldPersistTaps="handled"
+            >
             {/* Quick Public Emergency Numbers */}
             <Text style={[styles.sectionSubtitle, { color: colors.subtitle }]}>
               Serviços Públicos de Emergência
@@ -237,11 +247,15 @@ export default function EmergencyModal({
           </ScrollView>
         </View>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  keyboardContainer: {
+    flex: 1,
+  },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.55)',

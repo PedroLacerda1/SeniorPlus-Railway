@@ -8,6 +8,8 @@ import {
   ScrollView,
   TextInput,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../../contexts/ThemeContext';
@@ -58,6 +60,7 @@ function EditElderlyForm({ elderly, onClose, onUpdated, colors }) {
         imc,
         alergias: alergias.trim(),
         observacao: observacao.trim(),
+        cuidadorCpf: elderly.cuidador?.cpf || elderly.cuidadorCpf || undefined,
       });
 
       onClose();
@@ -87,7 +90,11 @@ function EditElderlyForm({ elderly, onClose, onUpdated, colors }) {
         </TouchableOpacity>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
         {error ? (
           <View style={styles.errorBanner}>
             <Feather name="alert-circle" size={15} color="#ef4444" />
@@ -253,22 +260,30 @@ export default function EditElderlyModal({
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <View style={styles.backdrop}>
-        {visible ? (
-          <EditElderlyForm
-            key={elderly?.cpf || 'edit-elderly'}
-            elderly={elderly}
-            onClose={onClose}
-            onUpdated={onUpdated}
-            colors={colors}
-          />
-        ) : null}
-      </View>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.keyboardContainer}
+      >
+        <View style={styles.backdrop}>
+          {visible ? (
+            <EditElderlyForm
+              key={elderly?.cpf || 'edit-elderly'}
+              elderly={elderly}
+              onClose={onClose}
+              onUpdated={onUpdated}
+              colors={colors}
+            />
+          ) : null}
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  keyboardContainer: {
+    flex: 1,
+  },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',

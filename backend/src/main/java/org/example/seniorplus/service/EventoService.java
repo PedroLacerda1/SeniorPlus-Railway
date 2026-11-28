@@ -70,8 +70,18 @@ public class EventoService {
     }
 
     private void prepararEvento(Evento evento) {
+        if (evento.getDescricao() == null || evento.getDescricao().isBlank()) {
+            evento.setDescricao((evento.getObservacoes() != null && !evento.getObservacoes().isBlank())
+                ? evento.getObservacoes()
+                : (evento.getTitulo() != null ? evento.getTitulo() : "Evento"));
+        }
+
         if (evento.getStatus() == null || evento.getStatus().isBlank()) {
             evento.setStatus("PENDENTE");
+        }
+
+        if (evento.getCategoria() == null || evento.getCategoria().isBlank()) {
+            evento.setCategoria("Consulta");
         }
 
         if (evento.getData() == null && evento.getDataHora() != null) {

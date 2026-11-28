@@ -32,6 +32,8 @@ import IdosoEventsModal from './components/IdosoEventsModal';
 import IdosoRequestsModal from './components/IdosoRequestsModal';
 import IdosoEmergencyModal from './components/IdosoEmergencyModal';
 import AccessibilityModal from './components/AccessibilityModal';
+import IdosoHealthCareModal from './components/IdosoHealthCareModal';
+import FamilyChatModal from '../common/FamilyChatModal';
 
 const FONT_SCALE_KEY = 'seniorplus_idoso_font_scale';
 
@@ -59,6 +61,8 @@ export default function IdosoHomeScreen() {
   const [requestsModalVisible, setRequestsModalVisible] = useState(false);
   const [emergencyModalVisible, setEmergencyModalVisible] = useState(false);
   const [accessibilityModalVisible, setAccessibilityModalVisible] = useState(false);
+  const [healthCareModalVisible, setHealthCareModalVisible] = useState(false);
+  const [chatModalVisible, setChatModalVisible] = useState(false);
 
   const todayIso = new Date().toISOString().split('T')[0];
   const storageSlotsKey = `seniorplus_idoso_taken_${todayIso}`;
@@ -252,6 +256,7 @@ export default function IdosoHomeScreen() {
         <IdosoHeader
           userName={elderly?.nome || user?.nome || 'Idoso'}
           onOpenAccessibility={() => setAccessibilityModalVisible(true)}
+          onOpenChat={() => setChatModalVisible(true)}
           onLogout={logout}
           fontScale={fontScale}
         />
@@ -279,9 +284,7 @@ export default function IdosoHomeScreen() {
           onOpenMedications={() => setMedicationsModalVisible(true)}
           onOpenEvents={() => setEventsModalVisible(true)}
           onOpenRequests={() => setRequestsModalVisible(true)}
-          onOpenProfile={() => {
-            // Rola até o perfil de saúde
-          }}
+          onOpenProfile={() => setHealthCareModalVisible(true)}
           onOpenEmergency={() => setEmergencyModalVisible(true)}
           fontScale={fontScale}
         />
@@ -351,6 +354,24 @@ export default function IdosoHomeScreen() {
         onClose={() => setAccessibilityModalVisible(false)}
         fontScale={fontScale}
         onChangeFontScale={handleFontScaleChange}
+      />
+
+      {/* Modal: Meus Cuidados e Ficha de Saúde */}
+      <IdosoHealthCareModal
+        visible={healthCareModalVisible}
+        onClose={() => setHealthCareModalVisible(false)}
+        elderly={elderly}
+        fontScale={fontScale}
+      />
+
+      {/* Modal: Mural de Recados da Família */}
+      <FamilyChatModal
+        visible={chatModalVisible}
+        onClose={() => setChatModalVisible(false)}
+        idosoCpf={idosoCpf}
+        currentUserName={elderly?.nome || user?.nome || 'Idoso'}
+        isCaregiver={false}
+        fontScale={fontScale}
       />
     </SafeAreaView>
   );

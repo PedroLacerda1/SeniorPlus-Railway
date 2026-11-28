@@ -14,6 +14,7 @@ import { useTheme } from '../contexts/ThemeContext';
 
 const menuItems = [
   { title: 'Início', icon: 'home' },
+  { title: 'Vincular Idoso', icon: 'user-plus' },
   { title: 'Atualizar Dados do Idoso', icon: 'user' },
   { title: 'Medicamentos', icon: 'activity' },
   { title: 'Registrar Eventos', icon: 'calendar' },

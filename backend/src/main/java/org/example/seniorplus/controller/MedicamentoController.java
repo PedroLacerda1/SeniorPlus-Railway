@@ -43,15 +43,17 @@ public class MedicamentoController {
         Medicamento medicamento = new Medicamento();
         medicamento.setNomeMedicamento(request.getNomeMedicamento());
         medicamento.setDosagem(request.getDosagem());
-        medicamento.setFormaAdministracao(request.getFormaAdministracao());
+        medicamento.setFormaAdministracao(request.getFormaAdministracao() != null && !request.getFormaAdministracao().isBlank()
+            ? request.getFormaAdministracao() : "Oral");
         medicamento.setInstrucoes(request.getInstrucoes());
-        medicamento.setDataInicio(request.getDataInicio());
+        medicamento.setDataInicio(request.getDataInicio() != null ? request.getDataInicio() : java.time.LocalDate.now());
         medicamento.setDataFim(request.getDataFim());
-        medicamento.setHorarios(request.getHorarios());
+        medicamento.setHorarios(request.getHorarios() != null ? request.getHorarios() : java.util.List.of(java.time.LocalTime.of(8, 0)));
         medicamento.setRepetirDiariamente(request.isRepetirDiariamente());
         medicamento.setIntervaloHoras(request.getIntervaloHoras());
         medicamento.setIntervaloMinutos(request.getIntervaloMinutos());
-        medicamento.setNomeUsuario(request.getNomeUsuario());
+        medicamento.setNomeUsuario(request.getNomeUsuario() != null && !request.getNomeUsuario().isBlank()
+            ? request.getNomeUsuario() : "Idoso");
         medicamento.setContatoEmergencia(request.getContatoEmergencia());
         medicamento.setNotificarPorEmail(request.isNotificarPorEmail());
         medicamento.setNotificarPorApp(request.isNotificarPorApp());

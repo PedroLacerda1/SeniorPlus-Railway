@@ -56,10 +56,14 @@ export default function FamilyChatModal({
     if (visible && idosoCpf) {
       let active = true;
       (async () => {
+        setLoading(true);
         try {
           const data = await messageService.listForElderly(idosoCpf);
           if (active) setMessages(Array.isArray(data) ? data : []);
-        } catch (_e) {}
+        } catch (_e) {
+        } finally {
+          if (active) setLoading(false);
+        }
       })();
       return () => {
         active = false;

@@ -21,6 +21,15 @@ public class MedicamentoService {
 
     public Medicamento salvar(String cpf, Medicamento medicamento) {
         medicamento.setCpf(normalizarCpf(cpf));
+        if (medicamento.getDataInicio() == null) {
+            medicamento.setDataInicio(java.time.LocalDate.now());
+        }
+        if (medicamento.getFormaAdministracao() == null || medicamento.getFormaAdministracao().isBlank()) {
+            medicamento.setFormaAdministracao("Oral");
+        }
+        if (medicamento.getNomeUsuario() == null || medicamento.getNomeUsuario().isBlank()) {
+            medicamento.setNomeUsuario("Idoso");
+        }
         prepararHorarios(medicamento);
         return medicamentoRepository.save(medicamento);
     }

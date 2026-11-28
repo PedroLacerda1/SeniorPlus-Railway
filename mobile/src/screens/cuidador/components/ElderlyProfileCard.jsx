@@ -44,6 +44,79 @@ function getInitials(name) {
     : `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase();
 }
 
+function parseImc(rawImc, peso, altura) {
+  let value = null;
+  let classification = '';
+
+  if (rawImc) {
+    const str = String(rawImc).trim();
+    // Casos: "IMC: 20.45 - Abaixo do peso", "20.45 - Abaixo do peso", "20.5"
+    const match = str.match(/(?:IMC:\s*)?([0-9]+(?:[.,][0-9]+)?)(?:\s*-\s*(.+))?/i);
+    if (match && match[1]) {
+      value = match[1].replace(',', '.');
+      classification = (match[2] || '').trim();
+    } else {
+      const numOnly = parseFloat(str.replace(',', '.'));
+      if (!Number.isNaN(numOnly)) {
+        value = String(numOnly);
+      } else {
+        classification = str;
+      }
+    }
+  }
+
+  if (!value && peso && altura) {
+    const h = altura > 3 ? altura / 100 : altura;
+    if (h > 0) {
+      const calc = peso / (h * h);
+      value = calc.toFixed(1);
+    }
+  }
+
+  if (value && !classification) {
+    const num = parseFloat(value);
+    if (num < 18.5) classification = 'Abaixo do peso';
+    else if (num < 25) classification = 'Peso normal';
+    else if (num < 30) classification = 'Sobrepeso';
+    else classification = 'Obesidade';
+  }
+
+  return {
+    value: value ? Number(value).toFixed(1) : null,
+    classification,
+  };
+}
+
+function getImcStyle(classification, darkMode) {
+  const lower = (classification || '').toLowerCase();
+  if (lower.includes('normal') || lower.includes('ideal')) {
+    return {
+      bg: darkMode ? 'rgba(34, 197, 94, 0.2)' : '#dcfce7',
+      border: darkMode ? 'rgba(34, 197, 94, 0.4)' : '#86efac',
+      text: darkMode ? '#4ade80' : '#15803d',
+    };
+  }
+  if (lower.includes('abaixo') || lower.includes('magreza')) {
+    return {
+      bg: darkMode ? 'rgba(245, 158, 11, 0.2)' : '#fef3c7',
+      border: darkMode ? 'rgba(245, 158, 11, 0.4)' : '#fcd34d',
+      text: darkMode ? '#fbbf24' : '#b45309',
+    };
+  }
+  if (lower.includes('sobrepeso') || lower.includes('obeso') || lower.includes('obesidade')) {
+    return {
+      bg: darkMode ? 'rgba(239, 68, 68, 0.2)' : '#fee2e2',
+      border: darkMode ? 'rgba(239, 68, 68, 0.4)' : '#fca5a5',
+      text: darkMode ? '#f87171' : '#b91c1c',
+    };
+  }
+  return {
+    bg: darkMode ? 'rgba(100, 116, 139, 0.2)' : '#f1f5f9',
+    border: darkMode ? 'rgba(100, 116, 139, 0.4)' : '#cbd5e1',
+    text: darkMode ? '#94a3b8' : '#475569',
+  };
+}
+
 function calculateAge(birthDate) {
   if (!birthDate) return null;
   const date = new Date(birthDate);
@@ -59,7 +132,7 @@ function calculateAge(birthDate) {
   return age >= 0 ? age : null;
 }
 
-export default function ElderlyProfileCard({ elderly, onEditPress }) {
+export default function ElderlyProfileCard({ elderly, onEditPress, onInvitePress }) {
   const { colors, darkMode } = useTheme();
   const [cpfVisible, setCpfVisible] = useState(false);
 
@@ -74,11 +147,23 @@ export default function ElderlyProfileCard({ elderly, onEditPress }) {
           },
         ]}
       >
-        <Feather name="user-x" size={32} color={colors.subtitle} />
+        <Feather name="user-plus" size={36} color={colors.primary} />
         <Text style={[styles.emptyTitle, { color: colors.text }]}>Nenhum idoso vinculado</Text>
         <Text style={[styles.emptySubtitle, { color: colors.subtitle }]}>
-          Solicite o vínculo com o idoso para acompanhar o cuidado em tempo real.
+          Solicite o vínculo com o idoso informando o CPF dele para acompanhar medicamentos, agenda e saúde em tempo real.
         </Text>
+        {onInvitePress ? (
+          <TouchableOpacity
+            style={[styles.inviteButton, { backgroundColor: colors.primary }]}
+            onPress={onInvitePress}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Vincular Idoso Agora"
+          >
+            <Feather name="user-check" size={16} color="#ffffff" />
+            <Text style={styles.inviteButtonText}>Vincular Idoso Agora</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     );
   }
@@ -89,6 +174,8 @@ export default function ElderlyProfileCard({ elderly, onEditPress }) {
     ? formatCpf(elderly.cpf)
     : maskCpf(elderly.cpf);
   const phone = formatPhone(elderly.telefone);
+  const imcInfo = parseImc(elderly.imc, elderly.peso, elderly.altura);
+  const imcStyle = getImcStyle(imcInfo.classification, darkMode);
 
   const allergiesRaw = Array.isArray(elderly.alergias)
     ? elderly.alergias
@@ -152,40 +239,75 @@ export default function ElderlyProfileCard({ elderly, onEditPress }) {
 
       <View style={[styles.divider, { backgroundColor: colors.dividerLine }]} />
 
-      {/* Grid of Clinical Details */}
-      <View style={styles.detailsGrid}>
-        <View style={styles.detailItem}>
-          <Feather name="calendar" size={14} color={colors.primary} />
-          <Text style={[styles.detailLabel, { color: colors.subtitle }]}>Idade:</Text>
-          <Text style={[styles.detailValue, { color: colors.text }]}>
-            {age != null ? `${age} anos` : 'Não informada'}
-          </Text>
+      {/* Details: Idade, Tipo Sanguíneo, Telefone e IMC */}
+      <View style={styles.detailsContainer}>
+        {/* Row 1: Idade & Tipo Sanguíneo */}
+        <View style={styles.detailRow}>
+          <View style={styles.detailItemHalf}>
+            <Feather name="calendar" size={14} color={colors.primary} />
+            <Text style={[styles.detailLabel, { color: colors.subtitle }]}>Idade:</Text>
+            <Text numberOfLines={1} style={[styles.detailValue, { color: colors.text }]}>
+              {age != null ? `${age} anos` : 'Não informada'}
+            </Text>
+          </View>
+
+          <View style={styles.detailItemHalf}>
+            <Feather name="droplet" size={14} color="#ef4444" />
+            <Text style={[styles.detailLabel, { color: colors.subtitle }]}>Sangue:</Text>
+            <Text numberOfLines={1} style={[styles.detailValue, { color: colors.text }]}>
+              {elderly.tipoSanguineo || 'Não inf.'}
+            </Text>
+          </View>
         </View>
 
-        <View style={styles.detailItem}>
-          <Feather name="droplet" size={14} color="#ef4444" />
-          <Text style={[styles.detailLabel, { color: colors.subtitle }]}>Tipo Sanguíneo:</Text>
-          <Text style={[styles.detailValue, { color: colors.text }]}>
-            {elderly.tipoSanguineo || 'Não inf.'}
-          </Text>
+        {/* Row 2: Telefone (Largura completa, sem estourar o card) */}
+        <View style={styles.detailItemFull}>
+          <Feather name="phone" size={14} color={colors.primary} />
+          <Text style={[styles.detailLabel, { color: colors.subtitle }]}>Telefone:</Text>
+          <TouchableOpacity
+            onPress={handleCall}
+            disabled={!elderly.telefone}
+            style={styles.phoneTouchable}
+            activeOpacity={0.7}
+          >
+            <Text
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              style={[
+                styles.detailValue,
+                { color: phone ? colors.primary : colors.text },
+              ]}
+            >
+              {phone || 'Não informado'}
+            </Text>
+            {phone ? (
+              <Feather name="external-link" size={11} color={colors.primary} style={styles.phoneIcon} />
+            ) : null}
+          </TouchableOpacity>
         </View>
 
-        <View style={styles.detailItem}>
+        {/* Row 3: IMC com valor numérico e badge de classificação */}
+        <View style={styles.detailItemFull}>
           <Feather name="activity" size={14} color="#3b82f6" />
           <Text style={[styles.detailLabel, { color: colors.subtitle }]}>IMC:</Text>
           <Text style={[styles.detailValue, { color: colors.text }]}>
-            {elderly.imc || (elderly.peso && elderly.altura ? (elderly.peso / ((elderly.altura/100)**2)).toFixed(1) : 'Não calc.')}
+            {imcInfo.value ? imcInfo.value : 'Não calc.'}
           </Text>
-        </View>
-
-        <View style={styles.detailItem}>
-          <Feather name="phone" size={14} color={colors.primary} />
-          <Text style={[styles.detailLabel, { color: colors.subtitle }]}>Telefone:</Text>
-          <TouchableOpacity onPress={handleCall} disabled={!elderly.telefone}>
-            <Text style={[styles.detailValue, { color: phone ? colors.primary : colors.text }]}>
-              {phone || 'Não inf.'}
-            </Text>
-          </TouchableOpacity>
+          {imcInfo.classification ? (
+            <View
+              style={[
+                styles.imcChip,
+                {
+                  backgroundColor: imcStyle.bg,
+                  borderColor: imcStyle.border,
+                },
+              ]}
+            >
+              <Text numberOfLines={1} style={[styles.imcChipText, { color: imcStyle.text }]}>
+                {imcInfo.classification}
+              </Text>
+            </View>
+          ) : null}
         </View>
       </View>
 
@@ -262,6 +384,21 @@ const styles = StyleSheet.create({
   emptySubtitle: {
     fontSize: 13,
     textAlign: 'center',
+    lineHeight: 18,
+  },
+  inviteButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 14,
+    marginTop: 8,
+  },
+  inviteButtonText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '700',
   },
   headerRow: {
     flexDirection: 'row',
@@ -311,17 +448,47 @@ const styles = StyleSheet.create({
     height: 1,
     marginVertical: 12,
   },
-  detailsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
+  detailsContainer: {
+    gap: 8,
     marginBottom: 10,
   },
-  detailItem: {
-    width: '48%',
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  detailItemHalf: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  detailItemFull: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    width: '100%',
+  },
+  phoneTouchable: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 1,
+    gap: 4,
+  },
+  phoneIcon: {
+    marginLeft: 2,
+  },
+  imcChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginLeft: 6,
+    maxWidth: '55%',
+  },
+  imcChipText: {
+    fontSize: 11,
+    fontWeight: '700',
   },
   detailLabel: {
     fontSize: 12,

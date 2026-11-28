@@ -7,6 +7,7 @@ import ThemeToggle from '../../../components/ThemeToggle';
 export default function IdosoHeader({
   userName = 'Amigo',
   onOpenAccessibility,
+  onOpenChat,
   onLogout,
   fontScale = 1,
 }) {
@@ -69,6 +70,15 @@ export default function IdosoHeader({
         </View>
 
         <View style={styles.controlsRow}>
+          <TouchableOpacity
+            style={[styles.iconButton, { borderColor: colors.cardBorder, backgroundColor: colors.background }]}
+            onPress={onOpenChat}
+            accessibilityRole="button"
+            accessibilityLabel="Mural de Recados da Família"
+          >
+            <Feather name="message-circle" size={18} color={colors.primary} />
+          </TouchableOpacity>
+
           <TouchableOpacity
             style={[styles.iconButton, { borderColor: colors.cardBorder, backgroundColor: colors.background }]}
             onPress={onOpenAccessibility}

@@ -10,6 +10,18 @@ import {
 import { Feather, FontAwesome5, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../../contexts/ThemeContext';
 
+const extractImcValue = (rawImc, peso, altura) => {
+  if (rawImc) {
+    const match = String(rawImc).match(/(?:IMC:\s*)?([0-9]+(?:[.,][0-9]+)?)/i);
+    if (match && match[1]) return match[1].replace(',', '.');
+  }
+  if (peso && altura) {
+    const h = altura > 3 ? altura / 100 : altura;
+    if (h > 0) return (peso / (h * h)).toFixed(1);
+  }
+  return '--';
+};
+
 export default function IdosoProfileCard({
   elderly,
   fontScale = 1,
@@ -150,8 +162,8 @@ export default function IdosoProfileCard({
           <Text style={[styles.chipLabel, { color: colors.textSecondary, fontSize: 11 * fontScale }]}>
             IMC
           </Text>
-          <Text style={[styles.chipValue, { color: colors.primary, fontSize: 16 * fontScale }]}>
-            {elderly?.imc || '--'}
+          <Text numberOfLines={1} style={[styles.chipValue, { color: colors.primary, fontSize: 16 * fontScale }]}>
+            {extractImcValue(elderly?.imc, elderly?.peso, elderly?.altura)}
           </Text>
         </View>
       </View>

@@ -10,6 +10,8 @@ import {
   TextInput,
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { Feather, FontAwesome5, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../../contexts/ThemeContext';
@@ -86,46 +88,51 @@ export default function IdosoEmergencyModal({
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <View style={styles.backdrop}>
-        <View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: colors.cardBackground,
-              borderColor: colors.cardBorder,
-            },
-          ]}
-        >
-          {/* Header de Emergência com Sirene */}
-          <View style={styles.header}>
-            <View style={styles.headerTitleRow}>
-              <View style={styles.sirenCircle}>
-                <MaterialCommunityIcons name="alarm-light" size={26 * fontScale} color="#ffffff" />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.keyboardContainer}
+      >
+        <View style={styles.backdrop}>
+          <View
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: colors.cardBackground,
+                borderColor: colors.cardBorder,
+              },
+            ]}
+          >
+            {/* Header de Emergência com Sirene */}
+            <View style={styles.header}>
+              <View style={styles.headerTitleRow}>
+                <View style={styles.sirenCircle}>
+                  <MaterialCommunityIcons name="alarm-light" size={26 * fontScale} color="#ffffff" />
+                </View>
+                <View>
+                  <Text style={[styles.title, { fontSize: 20 * fontScale }]}>
+                    Central de Ajuda SOS
+                  </Text>
+                  <Text style={[styles.subtitle, { color: colors.textSecondary, fontSize: 13 * fontScale }]}>
+                    Ligue agora para socorro ou familiares
+                  </Text>
+                </View>
               </View>
-              <View>
-                <Text style={[styles.title, { fontSize: 20 * fontScale }]}>
-                  Central de Ajuda SOS
-                </Text>
-                <Text style={[styles.subtitle, { color: colors.textSecondary, fontSize: 13 * fontScale }]}>
-                  Ligue agora para socorro ou familiares
-                </Text>
-              </View>
+
+              <TouchableOpacity
+                onPress={onClose}
+                style={[styles.closeBtn, { backgroundColor: colors.background }]}
+                accessibilityRole="button"
+                accessibilityLabel="Fechar emergência"
+              >
+                <Feather name="x" size={22} color={colors.text} />
+              </TouchableOpacity>
             </View>
 
-            <TouchableOpacity
-              onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: colors.background }]}
-              accessibilityRole="button"
-              accessibilityLabel="Fechar emergência"
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.contentList}
+              keyboardShouldPersistTaps="handled"
             >
-              <Feather name="x" size={22} color={colors.text} />
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.contentList}
-          >
             {/* Botões Gigantes dos Serviços Públicos */}
             <View style={styles.publicServicesRow}>
               {/* SAMU 192 */}
@@ -295,11 +302,15 @@ export default function IdosoEmergencyModal({
           </View>
         </View>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  keyboardContainer: {
+    flex: 1,
+  },
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.65)',

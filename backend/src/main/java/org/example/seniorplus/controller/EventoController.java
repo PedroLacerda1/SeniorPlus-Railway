@@ -54,14 +54,20 @@ public class EventoController {
     private Evento toEvento(EventoRequest request) {
         Evento evento = new Evento();
         evento.setTitulo(request.getTitulo());
-        evento.setDescricao(request.getDescricao());
-        evento.setData(request.getData());
-        evento.setHoraInicio(request.getHoraInicio());
+        String desc = request.getDescricao();
+        if (desc == null || desc.isBlank()) {
+            desc = request.getObservacoes() != null && !request.getObservacoes().isBlank()
+                ? request.getObservacoes()
+                : (request.getTitulo() != null ? request.getTitulo() : "Evento");
+        }
+        evento.setDescricao(desc);
+        evento.setData(request.getData() != null ? request.getData() : java.time.LocalDate.now());
+        evento.setHoraInicio(request.getHoraInicio() != null ? request.getHoraInicio() : java.time.LocalTime.of(9, 0));
         evento.setHoraFim(request.getHoraFim());
-        evento.setCategoria(request.getCategoria());
+        evento.setCategoria(request.getCategoria() != null ? request.getCategoria() : "Consulta");
         evento.setLocalEvento(request.getLocalEvento());
         evento.setObservacoes(request.getObservacoes());
-        evento.setStatus(request.getStatus());
+        evento.setStatus(request.getStatus() != null && !request.getStatus().isBlank() ? request.getStatus() : "PENDENTE");
         return evento;
     }
 }

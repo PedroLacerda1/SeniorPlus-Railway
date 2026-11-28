@@ -33,6 +33,10 @@ import EmergencyModal from './components/EmergencyModal';
 import AddEventModal from './components/AddEventModal';
 import AddMedicationModal from './components/AddMedicationModal';
 import EditElderlyModal from './components/EditElderlyModal';
+import ManageMedicationsModal from './components/ManageMedicationsModal';
+import CaregiverAgendaModal from './components/CaregiverAgendaModal';
+import InviteElderlyModal from './components/InviteElderlyModal';
+import FamilyChatModal from '../common/FamilyChatModal';
 
 import {
   elderlyService,
@@ -73,6 +77,10 @@ export default function CuidadorHomeScreen() {
   const [addEventModalVisible, setAddEventModalVisible] = useState(false);
   const [addMedModalVisible, setAddMedModalVisible] = useState(false);
   const [editElderlyModalVisible, setEditElderlyModalVisible] = useState(false);
+  const [manageMedsModalVisible, setManageMedsModalVisible] = useState(false);
+  const [agendaModalVisible, setAgendaModalVisible] = useState(false);
+  const [inviteElderlyModalVisible, setInviteElderlyModalVisible] = useState(false);
+  const [chatModalVisible, setChatModalVisible] = useState(false);
 
   const [fontsLoaded] = useFonts({ DancingScript_700Bold });
 
@@ -186,11 +194,16 @@ export default function CuidadorHomeScreen() {
         setEmergencyModalVisible(true);
         break;
       case 'medicamentos':
-        setAddMedModalVisible(true);
+        setManageMedsModalVisible(true);
+        break;
+      case 'agenda':
+        setAgendaModalVisible(true);
         break;
       case 'novo-evento':
-      case 'agenda':
         setAddEventModalVisible(true);
+        break;
+      case 'vincular-idoso':
+        setInviteElderlyModalVisible(true);
         break;
       case 'atualizar-idoso':
         setEditElderlyModalVisible(true);
@@ -208,6 +221,10 @@ export default function CuidadorHomeScreen() {
       setActiveScreen('settings');
       return;
     }
+    if (item === 'Vincular Idoso') {
+      setInviteElderlyModalVisible(true);
+      return;
+    }
     if (item === 'Emergência') {
       setEmergencyModalVisible(true);
       return;
@@ -217,11 +234,19 @@ export default function CuidadorHomeScreen() {
       return;
     }
     if (item === 'Medicamentos') {
-      setAddMedModalVisible(true);
+      setManageMedsModalVisible(true);
       return;
     }
-    if (item === 'Registrar Eventos' || item === 'Agenda') {
+    if (item === 'Agenda') {
+      setAgendaModalVisible(true);
+      return;
+    }
+    if (item === 'Registrar Eventos') {
       setAddEventModalVisible(true);
+      return;
+    }
+    if (item === 'Chat') {
+      setChatModalVisible(true);
     }
   };
 
@@ -326,19 +351,20 @@ export default function CuidadorHomeScreen() {
             <ElderlyProfileCard
               elderly={elderly}
               onEditPress={() => setEditElderlyModalVisible(true)}
+              onInvitePress={() => setInviteElderlyModalVisible(true)}
             />
 
             {/* 3. Today's Medications (Remédios de Hoje) */}
             <TodayMedicationsCard
               medications={medications}
-              onAddMedication={() => setAddMedModalVisible(true)}
+              onAddMedication={() => setManageMedsModalVisible(true)}
             />
 
             {/* 4. Today's Events (Compromissos de Hoje) */}
             <TodayEventsCard
               events={events}
               onToggleStatus={handleToggleEventStatus}
-              onAddEvent={() => setAddEventModalVisible(true)}
+              onAddEvent={() => setAgendaModalVisible(true)}
             />
 
             {/* 5. Quick Access Grid (Atalhos) */}
@@ -394,6 +420,36 @@ export default function CuidadorHomeScreen() {
         onClose={() => setEditElderlyModalVisible(false)}
         elderly={elderly}
         onUpdated={() => loadDashboardData()}
+      />
+
+      <ManageMedicationsModal
+        visible={manageMedsModalVisible}
+        onClose={() => setManageMedsModalVisible(false)}
+        medications={medications}
+        onRefresh={loadDashboardData}
+        onOpenAddMedication={() => setAddMedModalVisible(true)}
+      />
+
+      <CaregiverAgendaModal
+        visible={agendaModalVisible}
+        onClose={() => setAgendaModalVisible(false)}
+        events={events}
+        onRefresh={loadDashboardData}
+        onOpenAddEvent={() => setAddEventModalVisible(true)}
+      />
+
+      <InviteElderlyModal
+        visible={inviteElderlyModalVisible}
+        onClose={() => setInviteElderlyModalVisible(false)}
+        onInviteSent={loadDashboardData}
+      />
+
+      <FamilyChatModal
+        visible={chatModalVisible}
+        onClose={() => setChatModalVisible(false)}
+        idosoCpf={elderly?.cpf}
+        currentUserName={caregiverName}
+        isCaregiver
       />
     </View>
   );

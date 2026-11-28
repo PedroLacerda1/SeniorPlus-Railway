@@ -99,9 +99,8 @@ public class IdosoService {
             if (novoIdoso.getCuidador() != null && novoIdoso.getCuidador().getCpf() != null) {
                 Cuidador cuidador = recuperarCuidador(novoIdoso.getCuidador().getCpf());
                 existente.setCuidador(cuidador);
-            } else if (novoIdoso.getCuidador() == null) {
-                existente.setCuidador(null);
             }
+            // Não desvincula o cuidador existente se novoIdoso.getCuidador() for nulo (apenas atualiza os campos de saúde do idoso)
 
             existente.refreshImc();
 
