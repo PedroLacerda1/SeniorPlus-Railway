@@ -26,9 +26,23 @@ public class AzureReminderConsumer {
                 try {
                     MedicationReminderMessage reminder = objectMapper.readValue(message.getBody().toString(), MedicationReminderMessage.class);
                     notificationService.consumirLembrete(reminder);
-                    storage.confirmarLembrete(message);
                 } catch (Exception error) {
                     log.error("Could not process Azure medication reminder {}", message.getMessageId(), error);
+                    if (message.getDequeueCount() >= 3) {
+                        try {
+                            storage.enfileirarFalha(message.getBody().toString());
+                            storage.confirmarLembrete(message);
+                            log.warn("Medication reminder {} moved to the Azure failure queue", message.getMessageId());
+                        } catch (Exception queueError) {
+                            log.error("Could not move medication reminder {} to the failure queue", message.getMessageId(), queueError);
+                        }
+                    }
+                    continue;
+                }
+                try {
+                    storage.confirmarLembrete(message);
+                } catch (Exception error) {
+                    log.error("Could not acknowledge Azure medication reminder {}", message.getMessageId(), error);
                 }
             }
         } catch (Exception error) {

@@ -29,6 +29,7 @@ function Relatorios() {
   const timelineChartRef = useRef(null)
   const medicationChartRef = useRef(null)
   const adherenceChartRef = useRef(null)
+  const redrawChartsRef = useRef(null)
 
   // const handleReportTypeChange = (e) => {
   //   setReportType(e.target.value)
@@ -229,12 +230,32 @@ function Relatorios() {
     }// eslint-disable-next-line
   }, [activeTab, chartType, categoryStats, dateRange, medicationHistory, darkMode])
 
+  redrawChartsRef.current = () => {
+    if (activeTab === "eventos") renderEventCharts()
+    else renderMedicationCharts()
+  }
+
+  useEffect(() => {
+    const canvases = activeTab === "eventos"
+      ? [categoryChartRef.current, timelineChartRef.current]
+      : [medicationChartRef.current, adherenceChartRef.current]
+    const redraw = () => redrawChartsRef.current?.()
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(redraw) : null
+    canvases.filter(Boolean).forEach((canvas) => observer?.observe(canvas))
+    window.addEventListener("resize", redraw)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener("resize", redraw)
+    }
+  }, [activeTab])
+
   const prepareCanvas = (canvas) => {
     if (!canvas) return null
     const ratio = window.devicePixelRatio || 1
     const rect = canvas.getBoundingClientRect()
-    const width = Math.max(1, Math.round(rect.width))
-    const height = Math.max(1, Math.round(rect.height))
+    const width = Math.round(rect.width)
+    const height = Math.round(rect.height)
+    if (!width || !height) return null
 
     if (canvas.width !== width * ratio || canvas.height !== height * ratio) {
       canvas.width = width * ratio
@@ -308,7 +329,8 @@ function Relatorios() {
     const maxValue = Math.max(...categoryData, 1)
     const unitHeight = usableHeight / maxValue
     const barGap = Math.max(12, Math.min(24, usableWidth / Math.max(categoryLabels.length * 3, 1)))
-    const barWidth = Math.max(18, (usableWidth - (categoryLabels.length - 1) * barGap) / categoryLabels.length)
+    const barWidth = Math.min(80, Math.max(1, (usableWidth - (categoryLabels.length - 1) * barGap) / categoryLabels.length))
+    const barsStart = leftMargin + Math.max(0, (usableWidth - (categoryLabels.length * barWidth + (categoryLabels.length - 1) * barGap)) / 2)
     const gridStep = Math.max(1, Math.ceil(maxValue / 4))
 
     ctx.clearRect(0, 0, chartWidth, chartHeight)
@@ -342,7 +364,7 @@ function Relatorios() {
     categoryLabels.forEach((label, index) => {
       const value = categoryData[index]
       const barHeight = value * unitHeight
-      const x = leftMargin + index * (barWidth + barGap)
+      const x = barsStart + index * (barWidth + barGap)
       const y = chartHeight - bottomMargin - barHeight
 
       ctx.fillStyle = categoryColors[index]
@@ -360,7 +382,7 @@ function Relatorios() {
         ctx.fillText(displayLabel, 0, 0)
         ctx.restore()
       } else {
-        ctx.fillText(displayLabel, x + barWidth / 2, chartHeight - bottomMargin + 36)
+        ctx.fillText(displayLabel, x + barWidth / 2, chartHeight - bottomMargin + 36, barWidth + barGap)
       }
 
       const valueText = String(value)
@@ -399,7 +421,7 @@ function Relatorios() {
     const categoryLabels = categoryStats.map((stat) => stat.category)
     const categoryData = categoryStats.map((stat) => stat.count)
     const categoryColors = getCategoryColors(categoryLabels)
-    const radius = Math.min(chartWidth, chartHeight) / 2 - 40
+    const radius = Math.max(0, Math.min(chartWidth, chartHeight) / 2 - 40)
     const centerX = chartWidth / 2
     const centerY = chartHeight / 2
 
@@ -424,24 +446,6 @@ function Relatorios() {
       ctx.closePath()
       ctx.fillStyle = categoryColors[index]
       ctx.fill()
-
-      // Draw label line and text
-      const midAngle = startAngle + sliceAngle / 2
-      const labelRadius = radius * 1.2
-      const labelX = centerX + Math.cos(midAngle) * labelRadius
-      const labelY = centerY + Math.sin(midAngle) * labelRadius
-
-      ctx.beginPath()
-      ctx.moveTo(centerX + Math.cos(midAngle) * radius, centerY + Math.sin(midAngle) * radius)
-      ctx.lineTo(labelX, labelY)
-      ctx.strokeStyle = getTextColor()
-      ctx.stroke()
-
-      // Draw label
-      ctx.font = "12px Arial"
-      ctx.fillStyle = getTextColor()
-      ctx.textAlign = midAngle < Math.PI ? "left" : "right"
-      ctx.fillText(`${categoryLabels[index]} (${Math.round((value / total) * 100)}%)`, labelX, labelY)
 
       startAngle += sliceAngle
     })
@@ -480,13 +484,6 @@ function Relatorios() {
     ctx.fillStyle = theme.text
     ctx.textAlign = "center"
     ctx.fillText("Eventos por Dia", chartWidth / 2, topMargin - 24)
-
-    const rangeLabel = `${formatDateShort(dateRange.start)} - ${formatDateShort(dateRange.end)}`
-    ctx.font = "500 12px 'Inter', Arial, sans-serif"
-    ctx.fillStyle = theme.detail
-    ctx.textAlign = "right"
-    ctx.textBaseline = "middle"
-    ctx.fillText(rangeLabel, chartWidth - rightMargin, topMargin - 24)
 
     ctx.save()
     ctx.strokeStyle = theme.grid
@@ -556,7 +553,7 @@ function Relatorios() {
       ctx.strokeStyle = theme.markerBorder
       ctx.stroke()
 
-      if (value > 0) {
+      if (value > 0 && (coordinates.length === 1 || pointSpacing >= 32)) {
         const tag = String(value)
         ctx.font = "600 12px 'Inter', Arial, sans-serif"
         ctx.textAlign = "center"
@@ -626,7 +623,7 @@ function Relatorios() {
     const medicationData = Object.values(medicationUsage)
     const medicationColors = getMedicationColors(medicationLabels)
 
-    const radius = Math.min(chartWidth, chartHeight) / 2 - 40
+    const radius = Math.max(0, Math.min(chartWidth, chartHeight) / 2 - 40)
     const centerX = chartWidth / 2
     const centerY = chartHeight / 2
 
@@ -651,26 +648,6 @@ function Relatorios() {
       ctx.closePath()
       ctx.fillStyle = medicationColors[index]
       ctx.fill()
-
-      // Draw label line and text
-      const midAngle = startAngle + sliceAngle / 2
-      const labelRadius = radius * 1.2
-      const labelX = centerX + Math.cos(midAngle) * labelRadius
-      const labelY = centerY + Math.sin(midAngle) * labelRadius
-
-      ctx.beginPath()
-      ctx.moveTo(centerX + Math.cos(midAngle) * radius, centerY + Math.sin(midAngle) * radius)
-      ctx.lineTo(labelX, labelY)
-      ctx.strokeStyle = getTextColor()
-      ctx.stroke()
-
-      // Draw label
-      ctx.font = "12px Arial"
-      ctx.fillStyle = getTextColor()
-      ctx.textAlign = midAngle < Math.PI ? "left" : "right"
-      const truncatedLabel =
-        medicationLabels[index].length > 10 ? medicationLabels[index].substring(0, 8) + "..." : medicationLabels[index]
-      ctx.fillText(`${truncatedLabel} (${Math.round((value / total) * 100)}%)`, labelX, labelY)
 
       startAngle += sliceAngle
     })
@@ -817,6 +794,11 @@ function Relatorios() {
     ).length
   }
 
+  const medicationLegend = [...new Set(medicationHistory
+    .filter((entry) => entry?.taken && entry.date >= dateRange.start && entry.date <= dateRange.end)
+    .map((entry) => entry.medicationName || `Medicamento ${entry.medicationId}`))]
+  const medicationLegendColors = getMedicationColors(medicationLegend)
+
   return (
     <div className="container">
       <main className="main">
@@ -902,7 +884,7 @@ function Relatorios() {
                     return (
                       <div key={stat.category + idx} className="chart-legend-item">
                         <span className="chart-legend-swatch" style={{ backgroundColor: color }}></span>
-                        <span>{stat.category}</span>
+                        <span>{stat.category} ({stat.percentage}%)</span>
                       </div>
                     )
                   })}
@@ -980,11 +962,19 @@ function Relatorios() {
                 <div className="chart-container">
                   <canvas ref={medicationChartRef} width="400" height="300"></canvas>
                 </div>
+                <div className="chart-legend">
+                  {medicationLegend.map((name, index) => (
+                    <div key={name} className="chart-legend-item">
+                      <span className="chart-legend-swatch" style={{ backgroundColor: medicationLegendColors[index] }}></span>
+                      <span>{name}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
 
               <div className="chart-card">
                 <h2>Adesão aos Medicamentos</h2>
-                <div className="chart-container">
+                <div className="chart-container" style={{ height: Math.max(300, 65 + calculateMedicationAdherence().length * 45) }}>
                   <canvas ref={adherenceChartRef} width="400" height="300"></canvas>
                 </div>
               </div>

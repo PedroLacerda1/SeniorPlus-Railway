@@ -8,8 +8,9 @@ jest.mock("../../../tela-auth/src/contexts/AuthContext", () => ({
 jest.mock("./UserContext", () => ({
   useUser: () => ({ elderlyData: { cpf: "12345678901", name: "Idoso" } }),
 }))
+const mockToast = { showSuccess: jest.fn(), showError: jest.fn(), showWarning: jest.fn() }
 jest.mock("../../../contexts/ToastContext", () => ({
-  useToast: () => ({ showSuccess: jest.fn(), showError: jest.fn(), showWarning: jest.fn() }),
+  useToast: () => mockToast,
 }))
 jest.mock("../../../tela-auth/src/services/api", () => ({
   api: { listMedicamentos: jest.fn(), updateMedicamento: jest.fn() },

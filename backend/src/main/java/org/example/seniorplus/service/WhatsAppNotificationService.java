@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.example.seniorplus.config.MedicationReminderRabbitProperties;
+import org.example.seniorplus.config.ZapWhatsAppProperties;
 import org.example.seniorplus.domain.MedicationReminderDelivery;
 import org.example.seniorplus.domain.Idoso;
 import org.example.seniorplus.domain.Medicamento;
@@ -22,6 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.HttpStatusCodeException;
+import org.springframework.web.client.RestClientException;
 
 import java.time.LocalTime;
 import java.time.LocalDate;
@@ -44,6 +47,7 @@ public class WhatsAppNotificationService {
     private final MedicationReminderRabbitProperties rabbitProperties;
     private final AzureStorageService azureStorageService;
     private final ObjectMapper objectMapper;
+    private final ZapWhatsAppProperties whatsappProperties;
     private final ZoneId zoneId;
     private static final String API_URL = "https://api.callmebot.com/whatsapp.php";
     private final Set<String> scheduledReminderKeys = ConcurrentHashMap.newKeySet();
@@ -58,6 +62,7 @@ public class WhatsAppNotificationService {
                                        MedicationReminderRabbitProperties rabbitProperties,
                                        AzureStorageService azureStorageService,
                                        ObjectMapper objectMapper,
+                                       ZapWhatsAppProperties whatsappProperties,
                                        @Value("${app.time-zone:America/Sao_Paulo}") String timeZone) {
         this.medicamentoRepository = medicamentoRepository;
         this.idosoRepository = idosoRepository;
@@ -67,6 +72,7 @@ public class WhatsAppNotificationService {
         this.rabbitProperties = rabbitProperties;
         this.azureStorageService = azureStorageService;
         this.objectMapper = objectMapper;
+        this.whatsappProperties = whatsappProperties;
         this.zoneId = ZoneId.of(timeZone);
     }
 
@@ -177,10 +183,12 @@ public class WhatsAppNotificationService {
                 .orElseThrow(() -> new IllegalStateException("Medication not found: " + message.medicationId()));
         LocalDateTime scheduledAt = LocalDateTime.of(message.scheduledDate(), message.scheduledTime());
         if (!isEligible(medicamento, message.scheduledDate(), message.scheduledTime())
-                || !isScheduledAt(medicamento, message.scheduledTime())
-                || scheduledAt.isBefore(LocalDateTime.now(zoneId).minusMinutes(6))) {
+                || !isScheduledAt(medicamento, message.scheduledTime())) {
             log.info("Ignoring obsolete or disabled medication reminder {}", deliveryKey);
             return;
+        }
+        if (scheduledAt.isBefore(LocalDateTime.now(zoneId).minusMinutes(6))) {
+            throw new IllegalStateException("Medication reminder expired before delivery");
         }
         enviarMensagem(medicamento);
         registrarEntrega(message);
@@ -227,7 +235,13 @@ public class WhatsAppNotificationService {
         Idoso idoso = idosoRepository.findById(cpf)
                 .orElseThrow(() -> new IllegalStateException("No elderly user found for medication CPF"));
         String telefone = idoso.getTelefone();
-        String apiKey = idoso.getObservacao();
+        String configuredPhone = whatsappProperties.getTelefone();
+        String configuredKey = whatsappProperties.getApiKey();
+        boolean matchesConfiguredPhone = telefone != null && configuredPhone != null
+                && !telefone.replaceAll("\\D", "").isEmpty()
+                && telefone.replaceAll("\\D", "").equals(configuredPhone.replaceAll("\\D", ""));
+        String apiKey = matchesConfiguredPhone && configuredKey != null && !configuredKey.isBlank()
+                ? configuredKey : idoso.getObservacao();
         if (telefone == null || telefone.isBlank() || apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException("Elderly user's WhatsApp phone or API key is missing");
         }
@@ -246,7 +260,14 @@ public class WhatsAppNotificationService {
                 .toUriString();
 
         log.info("Sending medication reminder to {}", telefone);
-        ResponseEntity<String> response = restTemplate.getForEntity(url, String.class);
+        ResponseEntity<String> response;
+        try {
+            response = restTemplate.getForEntity(url, String.class);
+        } catch (HttpStatusCodeException error) {
+            throw new IllegalStateException("WhatsApp API returned status " + error.getStatusCode().value());
+        } catch (RestClientException error) {
+            throw new IllegalStateException("WhatsApp API request failed");
+        }
         log.debug("WhatsApp API response status={}", response.getStatusCode());
         if (!response.getStatusCode().is2xxSuccessful()) {
             throw new IllegalStateException("WhatsApp API returned status " + response.getStatusCode());

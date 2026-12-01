@@ -2,6 +2,7 @@ package org.example.seniorplus.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.example.seniorplus.config.MedicationReminderRabbitProperties;
+import org.example.seniorplus.config.ZapWhatsAppProperties;
 import org.example.seniorplus.domain.Idoso;
 import org.example.seniorplus.dto.MedicationReminderMessage;
 import org.example.seniorplus.repository.IdosoRepository;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -37,6 +39,7 @@ class WhatsAppNotificationServiceTest {
     private MedicationReminderDeliveryRepository deliveryRepository;
     private AzureStorageService azureStorageService;
     private WhatsAppNotificationService service;
+    private ZapWhatsAppProperties whatsappProperties;
 
     @BeforeEach
     void setUp() {
@@ -46,9 +49,10 @@ class WhatsAppNotificationServiceTest {
         RabbitTemplate rabbitTemplate = mock(RabbitTemplate.class);
         deliveryRepository = mock(MedicationReminderDeliveryRepository.class);
         azureStorageService = mock(AzureStorageService.class);
+        whatsappProperties = new ZapWhatsAppProperties();
         service = new WhatsAppNotificationService(medicamentoRepository, idosoRepository, restTemplate,
             rabbitTemplate, deliveryRepository, new MedicationReminderRabbitProperties(), azureStorageService,
-            new ObjectMapper().findAndRegisterModules(), "America/Sao_Paulo");
+            new ObjectMapper().findAndRegisterModules(), whatsappProperties, "America/Sao_Paulo");
     }
 
     @Test
@@ -115,6 +119,48 @@ class WhatsAppNotificationServiceTest {
 
         verify(restTemplate).getForEntity(anyString(), eq(String.class));
         verify(deliveryRepository).save(any());
+    }
+
+    @Test
+    void configuredKeyIsUsedOnlyForItsConfiguredRecipient() {
+        LocalDate today = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
+        LocalTime now = LocalTime.now(ZoneId.of("America/Sao_Paulo")).withSecond(0).withNano(0);
+        MedicationReminderMessage message = new MedicationReminderMessage(12L, today, now);
+        org.example.seniorplus.domain.Medicamento medication = new org.example.seniorplus.domain.Medicamento();
+        medication.setId(12L);
+        medication.setCpf("12345678901");
+        medication.setDataInicio(today);
+        medication.setHorarios(List.of(now));
+        medication.setNotificarPorApp(true);
+        when(medicamentoRepository.findById(12L)).thenReturn(Optional.of(medication));
+        Idoso elderly = new Idoso();
+        elderly.setTelefone("+55 11 99999-9999");
+        when(idosoRepository.findById("12345678901")).thenReturn(Optional.of(elderly));
+        whatsappProperties.setTelefone("5511999999999");
+        whatsappProperties.setApiKey("test-only-key");
+        when(restTemplate.getForEntity(anyString(), eq(String.class))).thenReturn(ResponseEntity.ok("sent"));
+
+        service.consumirLembrete(message);
+        verify(restTemplate, times(1)).getForEntity(anyString(), eq(String.class));
+        elderly.setTelefone("+55 11 98888-8888");
+        assertThrows(IllegalStateException.class, () -> service.consumirLembrete(message));
+        verify(restTemplate, times(1)).getForEntity(anyString(), eq(String.class));
+    }
+
+    @Test
+    void expiredReminderFailsWithoutSending() {
+        LocalDate today = LocalDate.now(ZoneId.of("America/Sao_Paulo")).minusDays(1);
+        MedicationReminderMessage message = new MedicationReminderMessage(12L, today, LocalTime.of(9, 0));
+        org.example.seniorplus.domain.Medicamento medication = new org.example.seniorplus.domain.Medicamento();
+        medication.setId(12L);
+        medication.setDataInicio(today);
+        medication.setHorarios(List.of(LocalTime.of(9, 0)));
+        medication.setNotificarPorApp(true);
+        when(medicamentoRepository.findById(12L)).thenReturn(Optional.of(medication));
+
+        assertThrows(IllegalStateException.class, () -> service.consumirLembrete(message));
+        verify(restTemplate, never()).getForEntity(anyString(), eq(String.class));
+        verify(deliveryRepository, never()).save(any());
     }
 
     @Test

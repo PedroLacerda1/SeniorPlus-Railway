@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import Relatorios from "./Relatorios"
 
 jest.mock("../contexts/EventsContext", () => ({
@@ -33,6 +33,26 @@ test("plots an event on its local calendar date", () => {
   expect(screen.getByText("Teste")).not.toBeNull()
   expect(screen.getByText("Idade: Não informada")).not.toBeNull()
   expect(fillText).toHaveBeenCalledWith("16/11", expect.any(Number), expect.any(Number))
+  getContext.mockRestore()
+  dimensions.mockRestore()
+})
+
+test("redraws canvas when the chart container changes size", async () => {
+  const context = {
+    setTransform: jest.fn(), clearRect: jest.fn(), fillText: jest.fn(), save: jest.fn(), restore: jest.fn(),
+    setLineDash: jest.fn(), beginPath: jest.fn(), moveTo: jest.fn(), lineTo: jest.fn(), stroke: jest.fn(),
+    fillRect: jest.fn(), arc: jest.fn(), fill: jest.fn(), closePath: jest.fn(),
+    measureText: () => ({ width: 10 }), createLinearGradient: () => ({ addColorStop: jest.fn() }),
+  }
+  const getContext = jest.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context)
+  let width = 400
+  const dimensions = jest.spyOn(HTMLCanvasElement.prototype, "getBoundingClientRect").mockImplementation(() => ({ width, height: 300 }))
+  const { container } = render(<Relatorios />)
+  const canvas = container.querySelector("canvas")
+  expect(canvas.width).toBe(400 * window.devicePixelRatio)
+  width = 240
+  fireEvent(window, new Event("resize"))
+  await waitFor(() => expect(canvas.width).toBe(240 * window.devicePixelRatio))
   getContext.mockRestore()
   dimensions.mockRestore()
 })

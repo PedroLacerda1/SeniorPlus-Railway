@@ -49,8 +49,8 @@ export const EventsProvider = ({ children }) => {
   const { elderlyData } = useUser()
   const { showSuccess, showError, showInfo } = useToast()
   const residentCpf = normalizeCpf(elderlyData?.cpf || (currentUser?.role === "elderly" ? currentUser?.cpf : null))
-  const accountKey = currentUser?.id || currentUser?.email || currentUser?.username || null
-  const scopeKey = residentCpf || (accountKey ? `account:${accountKey}` : null)
+  const accountKey = currentUser?.cpf || currentUser?.id || currentUser?.email || currentUser?.username || null
+  const scopeKey = residentCpf && accountKey ? `${accountKey}:${residentCpf}` : null
   const scopedStorageKey = scopeKey ? `${STORAGE_PREFIX}${scopeKey}` : null
 
   const EVENT_STATUS = useMemo(
@@ -85,6 +85,7 @@ export const EventsProvider = ({ children }) => {
   }, [EVENT_STATUS])
 
   const [eventState, setEventState] = useState({ scopeKey: null, events: [] })
+  const [verifiedScope, setVerifiedScope] = useState(null)
   const events = eventState.scopeKey === scopeKey ? eventState.events : []
 
   const setScopedEvents = useCallback((update) => {
@@ -101,31 +102,30 @@ export const EventsProvider = ({ children }) => {
 
   // Load only data explicitly scoped to the active resident/account.
   useEffect(() => {
+    setVerifiedScope(null)
     if (!scopedStorageKey || typeof window === "undefined") {
       setEventState({ scopeKey: null, events: [] })
       return
     }
-    try {
-      const parsed = JSON.parse(window.localStorage.getItem(scopedStorageKey) || "[]")
-      const loaded = Array.isArray(parsed) ? parsed.map(normalizeEvent).filter(Boolean) : []
-      setEventState({ scopeKey, events: loaded })
-    } catch (error) {
-      console.error("Erro ao interpretar eventos armazenados:", error)
-      setEventState({ scopeKey, events: [] })
-    }
+    setEventState({ scopeKey, events: [] })
   }, [normalizeEvent, scopeKey, scopedStorageKey])
 
   // Sincroniza com o backend para que cuidador e idoso vejam os mesmos eventos
   useEffect(() => {
-    if (!residentCpf) return undefined
+    if (!residentCpf || !scopeKey) return undefined
     let cancelled = false
     const fetchRemote = async () => {
       try {
         const remote = await api.listEventos(residentCpf)
         if (cancelled || !Array.isArray(remote)) return
         setEventState({ scopeKey, events: remote.map((evt) => normalizeEvent(fromApi(evt))).filter(Boolean) })
+        setVerifiedScope(scopeKey)
       } catch (error) {
+        if (cancelled) return
+        setEventState({ scopeKey, events: [] })
+        setVerifiedScope(null)
         console.warn("Falha ao sincronizar eventos com o servidor", error)
+        showError("Não foi possível carregar os eventos do idoso.")
       }
     }
     fetchRemote()
@@ -134,13 +134,13 @@ export const EventsProvider = ({ children }) => {
       cancelled = true
       clearInterval(interval)
     }
-  }, [residentCpf, scopeKey, normalizeEvent])
+  }, [residentCpf, scopeKey, normalizeEvent, showError])
 
   useEffect(() => {
     if (typeof window === "undefined") return undefined
 
     const handleStorage = (event) => {
-      if (event.key !== scopedStorageKey || !event.newValue) return
+      if (verifiedScope !== scopeKey || event.key !== scopedStorageKey || !event.newValue) return
       try {
         const parsed = JSON.parse(event.newValue)
         const list = Array.isArray(parsed) ? parsed : []
@@ -152,7 +152,7 @@ export const EventsProvider = ({ children }) => {
 
     window.addEventListener("storage", handleStorage)
     return () => window.removeEventListener("storage", handleStorage)
-  }, [normalizeEvent, scopedStorageKey, setScopedEvents])
+  }, [normalizeEvent, scopeKey, scopedStorageKey, setScopedEvents, verifiedScope])
 
   // Salvar dados no localStorage quando mudarem
   useEffect(() => {
@@ -165,6 +165,10 @@ export const EventsProvider = ({ children }) => {
   }, [eventState, scopeKey, scopedStorageKey])
 
   const addEvent = (title, date, startTime, endTime, location, description, category) => {
+    if (!residentCpf || !scopeKey) {
+      showError("Selecione um idoso vinculado antes de adicionar eventos.")
+      return null
+    }
     const newEvent = normalizeEvent({
       id: uuidv4(),
       title,
@@ -287,6 +291,10 @@ export const EventsProvider = ({ children }) => {
 
   // FunÃ§Ã£o para importar eventos de CSV
   const importEventsFromCSV = (csvData) => {
+    if (!residentCpf || !scopeKey) {
+      showError("Selecione um idoso vinculado antes de importar eventos.")
+      return []
+    }
     try {
       if (!csvData || !Array.isArray(csvData) || csvData.length === 0) {
         showError("Dados CSV invÃ¡lidos ou vazios")

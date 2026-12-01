@@ -55,8 +55,8 @@ export const MedicationProvider = ({ children }) => {
   const { showSuccess, showError, showWarning } = useToast()
   const residentCpf = normalizeCpf(elderlyData?.cpf || (currentUser?.role === "elderly" ? currentUser?.cpf : null))
   const userDisplayName = elderlyData?.name || currentUser?.name
-  const accountKey = currentUser?.id || currentUser?.email || currentUser?.username || null
-  const scopeKey = residentCpf || (accountKey ? `account:${accountKey}` : null)
+  const accountKey = currentUser?.cpf || currentUser?.id || currentUser?.email || currentUser?.username || null
+  const scopeKey = residentCpf && accountKey ? `${accountKey}:${residentCpf}` : null
   const medicationStorageKey = scopeKey ? `${MEDICATION_STORAGE_PREFIX}${scopeKey}` : null
   const historyStorageKey = scopeKey ? `${HISTORY_STORAGE_PREFIX}${scopeKey}` : null
 
@@ -107,6 +107,7 @@ export const MedicationProvider = ({ children }) => {
 
   const [medicationState, setMedicationState] = useState({ scopeKey: null, items: [] })
   const [historyState, setHistoryState] = useState({ scopeKey: null, items: [] })
+  const [historyReadyScope, setHistoryReadyScope] = useState(null)
   const medications = medicationState.scopeKey === scopeKey ? medicationState.items : []
   const medicationHistory = historyState.scopeKey === scopeKey ? historyState.items : []
 
@@ -127,22 +128,19 @@ export const MedicationProvider = ({ children }) => {
   }, [scopeKey])
 
   useEffect(() => {
+    setHistoryReadyScope(null)
     if (!scopeKey || typeof window === "undefined") {
       setMedicationState({ scopeKey: null, items: [] })
       setHistoryState({ scopeKey: null, items: [] })
       return
     }
-    const medications = parseStoredValue(window.localStorage.getItem(medicationStorageKey))
-      .map((medication) => normalizeMedication(medication))
-      .filter(Boolean)
-    const history = parseStoredValue(window.localStorage.getItem(historyStorageKey))
-    setMedicationState({ scopeKey, items: medications })
-    setHistoryState({ scopeKey, items: history })
+    setMedicationState({ scopeKey, items: [] })
+    setHistoryState({ scopeKey, items: [] })
   }, [historyStorageKey, medicationStorageKey, normalizeMedication, parseStoredValue, scopeKey])
 
   // Sincroniza com o backend para que cuidador e idoso vejam os mesmos medicamentos
   useEffect(() => {
-    if (!residentCpf) return undefined
+    if (!residentCpf || !scopeKey) return undefined
     let cancelled = false
     const fetchRemote = async () => {
       try {
@@ -152,8 +150,17 @@ export const MedicationProvider = ({ children }) => {
           scopeKey,
           items: remote.map(fromApi).map((medication) => normalizeMedication(medication)).filter(Boolean),
         })
+        setHistoryState((previous) => previous.scopeKey === scopeKey && previous.items.length
+          ? previous
+          : { scopeKey, items: parseStoredValue(window.localStorage.getItem(historyStorageKey)) })
+        setHistoryReadyScope(scopeKey)
       } catch (error) {
+        if (cancelled) return
+        setMedicationState({ scopeKey, items: [] })
+        setHistoryState({ scopeKey, items: [] })
+        setHistoryReadyScope(null)
         console.warn("Falha ao sincronizar medicamentos com o servidor", error)
+        showError("Não foi possível carregar os medicamentos do idoso.")
       }
     }
     fetchRemote()
@@ -162,12 +169,13 @@ export const MedicationProvider = ({ children }) => {
       cancelled = true
       clearInterval(interval)
     }
-  }, [residentCpf, scopeKey, normalizeMedication])
+  }, [residentCpf, scopeKey, normalizeMedication, parseStoredValue, historyStorageKey, showError])
 
   useEffect(() => {
     if (typeof window === "undefined") return undefined
 
     const handleStorage = (event) => {
+      if (historyReadyScope !== scopeKey) return
       if (event.key === medicationStorageKey && event.newValue) {
         setScopedMedications(parseStoredValue(event.newValue).map((med) => normalizeMedication(med)).filter(Boolean))
       }
@@ -178,7 +186,7 @@ export const MedicationProvider = ({ children }) => {
 
     window.addEventListener("storage", handleStorage)
     return () => window.removeEventListener("storage", handleStorage)
-  }, [historyStorageKey, medicationStorageKey, normalizeMedication, parseStoredValue, setScopedHistory, setScopedMedications])
+  }, [historyReadyScope, historyStorageKey, medicationStorageKey, normalizeMedication, parseStoredValue, scopeKey, setScopedHistory, setScopedMedications])
 
   // Salvar dados no localStorage quando mudarem
   useEffect(() => {
@@ -191,13 +199,13 @@ export const MedicationProvider = ({ children }) => {
   }, [medicationState, medicationStorageKey, scopeKey])
 
   useEffect(() => {
-    if (typeof window === "undefined" || !historyStorageKey || historyState.scopeKey !== scopeKey) return
+    if (typeof window === "undefined" || !historyStorageKey || historyReadyScope !== scopeKey || historyState.scopeKey !== scopeKey) return
     try {
       window.localStorage.setItem(historyStorageKey, JSON.stringify(historyState.items))
     } catch (error) {
       console.warn("Falha ao persistir histórico do idoso atual", error)
     }
-  }, [historyState, historyStorageKey, scopeKey])
+  }, [historyReadyScope, historyState, historyStorageKey, scopeKey])
 
   const addMedication = (
     name,
@@ -211,6 +219,10 @@ export const MedicationProvider = ({ children }) => {
     reminders = true,
     status = "active",
   ) => {
+    if (!residentCpf || !scopeKey) {
+      showError("Selecione um idoso vinculado antes de adicionar medicamentos.")
+      return null
+    }
     const newMedication = normalizeMedication({
       id: uuidv4(),
       name,
@@ -372,6 +384,10 @@ export const MedicationProvider = ({ children }) => {
 
   // Função para importar medicamentos de CSV
   const importMedicationsFromCSV = (csvData) => {
+    if (!residentCpf || !scopeKey) {
+      showError("Selecione um idoso vinculado antes de importar medicamentos.")
+      return []
+    }
     try {
       if (!csvData || !Array.isArray(csvData) || csvData.length === 0) {
         showError("Dados CSV inválidos ou vazios")

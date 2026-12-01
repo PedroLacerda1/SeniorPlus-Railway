@@ -7,6 +7,7 @@ import org.example.seniorplus.dto.AdminUserRequest;
 import org.example.seniorplus.dto.AdminUserResponse;
 import org.example.seniorplus.dto.AdminUserStatusRequest;
 import org.example.seniorplus.service.AdminUserService;
+import org.example.seniorplus.service.AzureStorageService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,6 +28,7 @@ import java.util.List;
 public class AdminController {
 
     private final AdminUserService adminUserService;
+    private final AzureStorageService storage;
 
     @GetMapping("/users")
     public ResponseEntity<List<AdminUserResponse>> listarUsuarios() {
@@ -56,5 +58,11 @@ public class AdminController {
     @GetMapping("/links")
     public ResponseEntity<List<AdminLinkResponse>> listarVinculos() {
         return ResponseEntity.ok(adminUserService.listarVinculos());
+    }
+
+    @GetMapping("/reminder-queue")
+    public ResponseEntity<AzureStorageService.QueueStatus> reminderQueue() {
+        if (!storage.isConfigured()) return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        return ResponseEntity.ok(storage.queueStatus());
     }
 }

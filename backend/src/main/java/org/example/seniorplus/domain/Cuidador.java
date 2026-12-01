@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
+import lombok.Getter;
+import lombok.Setter;
 
 @Entity
 @Table(name = "cuidadores")
@@ -30,6 +32,35 @@ public class Cuidador extends BaseEntity {
     
     @Column(length = 20)
     private String telefone;
+
+    @Getter @Setter
+    @Column(name = "profile_display_name")
+    private String displayName;
+
+    @Getter @Setter
+    @Column(name = "profile_headline")
+    private String headline;
+
+    @Getter @Setter
+    @Column(name = "profile_about", columnDefinition = "TEXT")
+    private String about;
+
+    @Getter @Setter
+    @Lob
+    @Column(name = "profile_photo_url")
+    private String fotoUrl;
+
+    @Getter @Setter
+    @Column(name = "profile_phone")
+    private String profilePhone;
+
+    @Getter @Setter
+    @Column(name = "profile_email")
+    private String profileEmail;
+
+    @Getter @Setter
+    @Column(name = "profile_connection_message", columnDefinition = "TEXT")
+    private String connectionMessage;
 
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "cuidador_id")

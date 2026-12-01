@@ -17,6 +17,7 @@ const STATUS_LABELS = {
   PENDING: "Pendente",
   ACCEPTED: "Aceito",
   REJECTED: "Recusado",
+  REVOKED: "Desvinculado",
 };
 
 const ACTION_LABELS = {

@@ -14,7 +14,10 @@ import org.example.seniorplus.repository.UsuarioRepository;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.security.Principal;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -124,6 +127,33 @@ public class CaregiverLinkService {
         return requestRepository.save(request);
     }
 
+    @Transactional
+    public Idoso desvincular(String idosoCpf, Principal principal) {
+        Usuario actor = usuarioRepository.findByEmail(principal.getName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuário autenticado não encontrado."));
+        Idoso idoso = idosoService.buscarPorCpf(idosoCpf);
+        String cuidadorCpf;
+        if (actor.getRole() == Role.ROLE_CUIDADOR) {
+            cuidadorCpf = normalizarCpf(actor.getCpf());
+        } else if (idoso.getCuidador() != null) {
+            cuidadorCpf = normalizarCpf(idoso.getCuidador().getCpf());
+        } else {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Nenhum cuidador principal vinculado.");
+        }
+
+        requestRepository.findByIdosoCpfAndStatusOrderByCreatedAtDesc(idoso.getCpf(), CaregiverLinkStatus.ACCEPTED)
+                .stream()
+                .filter(request -> cuidadorCpf.equals(normalizarCpf(request.getCuidadorCpf())))
+                .forEach(request -> {
+                    request.setStatus(CaregiverLinkStatus.REVOKED);
+                    requestRepository.save(request);
+                });
+        if (idoso.getCuidador() != null && cuidadorCpf.equals(normalizarCpf(idoso.getCuidador().getCpf()))) {
+            return idosoService.removerCuidador(idoso.getCpf());
+        }
+        return idoso;
+    }
+
     private void cancelarOutrasSolicitacoesPendentes(String idosoCpf, Long solicitacaoAceitaId) {
         List<CaregiverLinkRequest> pendentes = buscarSolicitacoesPorIdosoEStatus(idosoCpf, CaregiverLinkStatus.PENDING);
         for (CaregiverLinkRequest solicitacao : pendentes) {
@@ -149,7 +179,8 @@ public class CaregiverLinkService {
         String cuidadorCpf = Objects.requireNonNull(entity.getCuidadorCpf(), "CPF do cuidador não pode ser nulo");
         String idosoCpf = Objects.requireNonNull(entity.getIdosoCpf(), "CPF do idoso não pode ser nulo");
         cuidadorRepository.findById(cuidadorCpf)
-            .map(cuidador -> Objects.requireNonNull(cuidador).getNome())
+            .map(cuidador -> cuidador.getDisplayName() != null && !cuidador.getDisplayName().isBlank()
+                    ? cuidador.getDisplayName() : cuidador.getNome())
                 .ifPresent(dto::setCuidadorNome);
 
         idosoRepository.findById(idosoCpf)

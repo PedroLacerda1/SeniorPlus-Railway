@@ -9,6 +9,8 @@ public class RegisterRequest {
     private String senha;
     private String tipoUsuario; // "Cuidador" ou "Idoso"
     private Role role; // opcional, só pode ser usado por ADMIN
+    private boolean aceitaTermos;
+    private String versaoTermos;
 
     // Getters e Setters
     public String getNome() { return nome; }
@@ -28,4 +30,10 @@ public class RegisterRequest {
 
     public Role getRole() { return role; }
     public void setRole(Role role) { this.role = role; }
+
+    public boolean isAceitaTermos() { return aceitaTermos; }
+    public void setAceitaTermos(boolean aceitaTermos) { this.aceitaTermos = aceitaTermos; }
+
+    public String getVersaoTermos() { return versaoTermos; }
+    public void setVersaoTermos(String versaoTermos) { this.versaoTermos = versaoTermos; }
 }

@@ -22,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.security.Principal;
 import java.util.Objects;
+import java.time.Instant;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -29,6 +30,7 @@ import java.util.Objects;
 @Slf4j
 public class AuthController {
 
+    private static final String VERSAO_TERMOS = "1.0-minuta";
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
@@ -61,6 +63,9 @@ public class AuthController {
     }
 
     private void validateRegistration(RegisterRequest request) {
+        if (!request.isAceitaTermos() || !VERSAO_TERMOS.equals(request.getVersaoTermos())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "É necessário aceitar a versão atual dos termos de uso.");
+        }
         if (request.getNome() == null || request.getNome().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O nome é obrigatório.");
         }
@@ -104,6 +109,8 @@ public class AuthController {
         usuario.setEmail(request.getEmail());
         usuario.setSenha(passwordEncoder.encode(request.getSenha()));
         usuario.setRole(resolveRole(request, principal));
+        usuario.setTermosVersao(VERSAO_TERMOS);
+        usuario.setTermosAceitosEm(Instant.now());
         return usuario;
     }
 

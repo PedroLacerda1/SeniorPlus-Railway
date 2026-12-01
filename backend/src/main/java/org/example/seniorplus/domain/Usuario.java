@@ -11,6 +11,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Collection;
 import java.util.List;
+import java.time.Instant;
 
 @Data
 @NoArgsConstructor
@@ -42,6 +43,12 @@ public class Usuario extends BaseEntity implements UserDetails {
 
     @Column(name = "ativo", nullable = false)
     private boolean ativo = true;
+
+    @Column(name = "termos_versao", length = 32)
+    private String termosVersao;
+
+    @Column(name = "termos_aceitos_em")
+    private Instant termosAceitosEm;
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {

@@ -9,7 +9,9 @@ import org.example.seniorplus.dto.CaregiverLinkRequest;
 import org.example.seniorplus.dto.IdosoRequest;
 import org.example.seniorplus.repository.UsuarioRepository;
 import org.example.seniorplus.service.ElderlyAccessService;
+import org.example.seniorplus.service.CaregiverLinkService;
 import org.example.seniorplus.service.IdosoService;
+import org.example.seniorplus.service.ProfilePhotoService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.HttpStatus;
@@ -31,6 +33,8 @@ public class IdosoController {
     private final UsuarioRepository usuarioRepository;
 
     private final ElderlyAccessService accessService;
+    private final CaregiverLinkService caregiverLinkService;
+    private final ProfilePhotoService photos;
 
     @GetMapping
     public ResponseEntity<List<Idoso>> findAll(Principal principal) {
@@ -87,15 +91,18 @@ public class IdosoController {
         accessService.requireResidentCreation(request.getCpf(), request.getCuidadorCpf(), principal);
         accessService.requireCaregiverAssignment(request.getCuidadorCpf(), principal);
         Idoso entity = mapToEntity(request);
+        entity.setFotoUrl(photos.prepare(entity.getFotoUrl(), null, "idoso", entity.getCpf()));
         Idoso saved = idosoService.criar(entity);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
     @PutMapping(value = "/{cpf}")
     public ResponseEntity<Idoso> update(@PathVariable String cpf, @RequestBody IdosoRequest request, Principal principal) {
-        accessService.requireResidentAccess(cpf, principal);
+        String residentCpf = accessService.requireResidentAccess(cpf, principal);
         accessService.requireCaregiverAssignment(request.getCuidadorCpf(), principal);
         Idoso entity = mapToEntity(request);
+        entity.setFotoUrl(photos.prepare(entity.getFotoUrl(), idosoService.buscarPorCpf(residentCpf).getFotoUrl(),
+                "idoso", residentCpf));
         Idoso updated = idosoService.atualizar(cpf, entity);
         return ResponseEntity.ok(updated);
     }
@@ -113,8 +120,8 @@ public class IdosoController {
 
     @DeleteMapping(value = "/{cpf}/cuidador")
     public ResponseEntity<Idoso> unlinkCaregiver(@PathVariable String cpf, Principal principal) {
-        accessService.requireResidentAccess(cpf, principal);
-        Idoso updated = idosoService.removerCuidador(cpf);
+        String authorizedCpf = accessService.requireResidentAccess(cpf, principal);
+        Idoso updated = caregiverLinkService.desvincular(authorizedCpf, principal);
         return ResponseEntity.ok(updated);
     }
 

@@ -262,7 +262,7 @@ function AtualizarDados() {
   const { currentUser } = useAuth()
   const { caregiverProfile } = useCaregiverProfile()
   const { showError, showSuccess } = useToast()
-  const { updateElderlyData } = useUser() || {}
+  const { updateElderlyData, clearElderlyData } = useUser() || {}
 
   const [formData, setFormData] = useState(emptyForm)
   const [linkedIdosos, setLinkedIdosos] = useState([])
@@ -382,6 +382,7 @@ function AtualizarDados() {
         }
       } catch (error) {
         console.error(error)
+        clearElderlyData?.()
         const mensagemErro = error?.message || "Não foi possível carregar os dados do idoso selecionado."
         setMensagem({ tipo: "error", texto: mensagemErro })
         if (showError) {
@@ -389,7 +390,7 @@ function AtualizarDados() {
         }
       }
     },
-    [showError, updateElderlyData],
+    [clearElderlyData, showError, updateElderlyData],
   )
 
   const carregarVinculos = useCallback(
@@ -410,6 +411,7 @@ function AtualizarDados() {
         if (lista.length === 0) {
           setSelectedCpf("")
           setFormData(emptyForm)
+          clearElderlyData?.()
           return
         }
 
@@ -426,6 +428,7 @@ function AtualizarDados() {
         setLinkedIdosos([])
         setSelectedCpf("")
         setFormData(emptyForm)
+        clearElderlyData?.()
         if (showError) {
           showError(mensagemErro)
         }
@@ -433,7 +436,7 @@ function AtualizarDados() {
         setCarregandoLista(false)
       }
     },
-    [carregarIdoso, currentUser?.cpf, resetMensagem, showError],
+    [carregarIdoso, clearElderlyData, currentUser?.cpf, resetMensagem, showError],
   )
 
   useEffect(() => {
@@ -532,6 +535,7 @@ function AtualizarDados() {
 
   const handleSelectChange = async (event) => {
     const novoCpf = event.target.value
+    clearElderlyData?.()
     setSelectedCpf(novoCpf)
     resetMensagem()
     await carregarIdoso(novoCpf)
@@ -553,6 +557,7 @@ function AtualizarDados() {
 
     try {
       await api.delete(`/api/v1/idoso/${selectedCpf}/cuidador`)
+      clearElderlyData?.()
       const mensagemSucesso = "Idoso desvinculado com sucesso."
       setMensagem({ tipo: "success", texto: mensagemSucesso })
       if (showSuccess) {

@@ -36,6 +36,8 @@ No Docker Compose, o agendador publica lembretes na fila durável `seniorplus.me
 
 Para habilitar fora do Compose, configure `APP_REMINDERS_RABBITMQ_ENABLED=true` e as variáveis `SPRING_RABBITMQ_HOST`, `SPRING_RABBITMQ_PORT`, `SPRING_RABBITMQ_USERNAME` e `SPRING_RABBITMQ_PASSWORD`. Com a flag desativada, o backend mantém o envio direto como fallback.
 
+Com `AZURE_STORAGE_CONNECTION_STRING` configurada, a fila Azure tem prioridade; seu nome vem de `AZURE_STORAGE_QUEUE_NAME` (padrão `lembretes-medicacao`). Os lembretes são publicados no horário previsto, não no cadastro; o consumidor verifica a fila periodicamente. Após três tentativas malsucedidas, o lembrete é transferido para a fila de falhas `AZURE_STORAGE_FAILED_QUEUE_NAME` (padrão `lembretes-medicacao-failed`), criada se necessário. Se a transferência falhar, ele permanece na fila original para nova tentativa. Lembretes expirados não são enviados com atraso. A consulta de filas no painel administrativo mostra contagens aproximadas, não uma confirmação de envio. Para o WhatsApp, configure `ZAP_WHATSAPP_APIKEY` e `ZAP_WHATSAPP_TELEFONE` apenas para o número autorizado correspondente; a chave do CallMeBot é vinculada ao destinatário e não deve ser compartilhada no chat.
+
 ---
 
 ## 📬 Principais Endpoints REST
@@ -44,6 +46,16 @@ Para habilitar fora do Compose, configure `APP_REMINDERS_RABBITMQ_ENABLED=true` 
 
 POST /api/v1/auth/register     → Registro de usuário<br>
 POST /api/v1/auth/login        → Login com retorno de JWT<br>
+
+O cadastro exige `aceitaTermos: true` e `versaoTermos: "1.0-minuta"`. A versão e o horário do aceite são gravados no servidor; contas anteriores permanecem sem registro de aceite. Os termos atuais são uma minuta e precisam de revisão jurídica antes do uso em produção.
+
+O perfil compartilhado do cuidador autenticado pode ser consultado e atualizado por `GET` e `PUT /api/v1/caregiver-profile`. Perfis antigos armazenados apenas no navegador são mantidos localmente até que o cuidador os salve.
+
+Novas fotos de perfil são gravadas em `perfis/idoso/` ou `perfis/cuidador/` no contêiner privado configurado em `AZURE_STORAGE_CONTAINER_NAME` (padrão `anexos-seniorplus`), e lidas pela API autenticada apenas pelo titular ou por pessoas vinculadas. Fotos antigas permanecem compatíveis e são enviadas ao contêiner quando salvas novamente. O Azure Storage deve estar configurado e o contêiner criado; a aplicação não exige acesso público aos blobs.
+
+O desvinculamento revoga os pedidos aceitos do cuidador correspondente e remove o vínculo principal apenas quando pertence a esse cuidador. Medicamentos e eventos são consultados por CPF do idoso e exigem autorização. No navegador, os dados locais usam escopo de conta e idoso; históricos antigos guardados somente por CPF não são migrados automaticamente, pois não é possível determinar com segurança a conta responsável. O histórico de doses continua local ao navegador e não é sincronizado entre contas ou dispositivos.
+
+O administrador inicial é criado na primeira inicialização sem administrador existente, usando `ADMIN_BOOTSTRAP_PASSWORD` (mínimo 12 caracteres) e, opcionalmente, `ADMIN_BOOTSTRAP_EMAIL`. Alterar a variável posteriormente não redefine a senha de uma conta já criada.
 
 ---
 

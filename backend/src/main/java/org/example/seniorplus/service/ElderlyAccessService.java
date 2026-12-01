@@ -89,6 +89,16 @@ public class ElderlyAccessService {
         throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você não tem acesso a este cuidador.");
     }
 
+    public void requireCaregiverPhotoAccess(String cpf, Principal principal) {
+        Usuario actor = requireActor(principal);
+        String caregiverCpf = normalizeCpf(cpf);
+        if (actor.getRole() == Role.ROLE_ADMIN) return;
+        String actorCpf = normalizeCpf(actor.getCpf());
+        if (actor.getRole() == Role.ROLE_CUIDADOR && actorCpf.equals(caregiverCpf)) return;
+        if (actor.getRole() == Role.ROLE_IDOSO && isLinkedCaregiver(actorCpf, caregiverCpf)) return;
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você não tem acesso à foto deste cuidador.");
+    }
+
     public void requireAdministrator(Principal principal) {
         if (requireActor(principal).getRole() != Role.ROLE_ADMIN) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso administrativo obrigatório.");

@@ -1,5 +1,6 @@
-import { createContext, useState, useContext, useEffect, useCallback } from "react"
+import { createContext, useState, useContext, useEffect, useCallback, useRef } from "react"
 import { useAuth } from "../../../tela-auth/src/contexts/AuthContext"
+import { api } from "../../../tela-auth/src/services/api"
 
 const UserContext = createContext()
 
@@ -11,6 +12,7 @@ export const UserProvider = ({ children }) => {
   const storageKey = accountKey ? `seniorplus:elderly-data:${accountKey}` : null
 
   const [elderlyState, setElderlyState] = useState({ accountKey: null, data: null })
+  const updateVersion = useRef(0)
   const elderlyData = elderlyState.accountKey === accountKey ? elderlyState.data : null
 
   const isCareGiver = useCallback(() => {
@@ -20,6 +22,8 @@ export const UserProvider = ({ children }) => {
 
   // Atualiza elderlyData quando currentUser mudar
   useEffect(() => {
+    let cancelled = false
+    const version = updateVersion.current
     if (!accountKey || !storageKey) {
       setElderlyState({ accountKey: null, data: null })
       return
@@ -28,8 +32,19 @@ export const UserProvider = ({ children }) => {
     try {
       const raw = localStorage.getItem(storageKey)
       if (raw) {
-        setElderlyState({ accountKey, data: JSON.parse(raw) })
-        return
+        const data = JSON.parse(raw)
+        if (isCareGiver() && data?.cpf) {
+          api.get(`/api/v1/idoso/${encodeURIComponent(data.cpf)}`).then(() => {
+            if (!cancelled && updateVersion.current === version) setElderlyState({ accountKey, data })
+          }).catch((error) => {
+            if (!cancelled) console.warn("Não foi possível validar o vínculo do idoso armazenado.", error)
+          })
+          return () => { cancelled = true }
+        }
+        if (!isCareGiver()) {
+          setElderlyState({ accountKey, data })
+          return
+        }
       }
     } catch (error) {
       console.warn("Falha ao carregar dados do idoso da conta atual", error)
@@ -53,6 +68,7 @@ export const UserProvider = ({ children }) => {
       medications: [],
     } : null
     setElderlyState({ accountKey, data: emptyData })
+    return () => { cancelled = true }
   }, [accountKey, isCareGiver, storageKey])
 
   // Persist only data owned by the currently authenticated account.
@@ -65,6 +81,7 @@ export const UserProvider = ({ children }) => {
 
   const setElderlyData = useCallback((update) => {
     if (!accountKey) return
+    updateVersion.current += 1
     setElderlyState((previous) => {
       const previousData = previous.accountKey === accountKey ? previous.data : null
       const data = typeof update === "function" ? update(previousData) : update
@@ -72,10 +89,16 @@ export const UserProvider = ({ children }) => {
     })
   }, [accountKey])
 
+  const clearElderlyData = useCallback(() => {
+    if (storageKey) localStorage.removeItem(storageKey)
+    setElderlyData(null)
+  }, [setElderlyData, storageKey])
+
   // Atualiza dados do idoso de forma merge
   const updateElderlyData = useCallback((data) => {
     setElderlyData((prev) => {
-      const updatedData = { ...prev, ...data }
+      const changedResident = data?.cpf && prev?.cpf && data.cpf.replace(/\D/g, "") !== prev.cpf.replace(/\D/g, "")
+      const updatedData = { ...(changedResident ? null : prev), ...data }
       return updatedData
     })
   }, [setElderlyData])
@@ -91,6 +114,7 @@ export const UserProvider = ({ children }) => {
       value={{
         elderlyData,
         updateElderlyData,
+        clearElderlyData,
         user: elderlyData, // para compatibilidade com código existente
         isCareGiver,
         isElderly,
