@@ -424,6 +424,26 @@
   gap: 0.625rem;
 }
 
+.emergency-contact-actions a,
+.custom-number-actions a {
+  text-decoration: none;
+}
+
+.emergency-location-result {
+  margin-top: 1rem;
+}
+
+.emergency-location-result .emergency-button {
+  margin-top: 0.75rem;
+}
+
+.emergency-contact-actions a[aria-disabled="true"],
+.custom-number-actions a[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 .emergency-contact-call,
 .emergency-contact-sms,
 .emergency-contact-whatsapp {

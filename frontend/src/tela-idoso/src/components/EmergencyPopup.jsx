@@ -16,15 +16,15 @@ import {
   mapBackendEmergencyContact,
   mapEmergencyContactToPayload,
   normalizeCpf,
+  normalizeContactPhone,
+  formatPhoneForDialing,
 } from '../../../utils/emergency'
 import '../styles/EmergencyPopup.css'
 
 export default function EmergencyPopup({ isOpen, onClose }) {
   const { currentUser } = useAuth()
-  const { showSuccess, showError, showInfo } = useToast()
+  const { showSuccess, showError } = useToast()
   const { notifyEmergencyAction } = useNotification()
-  const [calling, setCalling] = useState(false)
-  const [sending, setSending] = useState(false)
   const [loadingContacts, setLoadingContacts] = useState(false)
   const [submittingContact, setSubmittingContact] = useState(false)
   const [removingContactId, setRemovingContactId] = useState(null)
@@ -210,61 +210,15 @@ export default function EmergencyPopup({ isOpen, onClose }) {
     return () => window.removeEventListener('emergencyContactsUpdated', handleExternalUpdate)
   }, [fetchRemoteContacts])
 
-  const handleCall = (contact) => {
-    const tel = `tel:${(contact.phone || '').replace(/\D/g, '')}`
-    const isMobile = /Mobi|Android/i.test(navigator.userAgent)
-
-    if (isMobile) {
-      window.location.href = tel
-      notifyEmergencyAction({ action: 'ligacao', contact })
-      return
-    }
-
-    setCalling(true)
-    setTimeout(() => {
-      setCalling(false)
-      if (showSuccess) showSuccess(`Chamada simulada para ${contact.name}`)
-      else alert(`Chamada simulada para ${contact.name} (${contact.phone})`)
-      notifyEmergencyAction({ action: 'ligacao', contact })
-    }, 1200)
-  }
-
-  const handleWhatsApp = async (contact) => {
-    setSending(true)
-    try {
-      const phone = formatPhoneForWhatsApp(contact.phone || '')
-      if (!phone) {
-        alert('Telefone inválido')
-        return
-      }
-
-      const message = buildEmergencyWhatsAppMessage({
-        contactName: contact.name,
-        requesterName: currentUser?.name,
-        assistedName: currentUser?.name,
-      })
-
-      try {
-        await api.post('/api/whatsapp/send', { phone, message })
-        if (showSuccess) showSuccess('Mensagem enviada via servidor')
-        else alert('Mensagem enviada via servidor')
-        notifyEmergencyAction({ action: 'whatsapp', contact })
-        return
-      } catch (error) {
-        const text = encodeURIComponent(message)
-        const url = `https://wa.me/${phone}?text=${text}`
-        window.open(url, '_blank')
-        if (showInfo) showInfo('Abrindo WhatsApp no navegador')
-        notifyEmergencyAction({ action: 'whatsapp', contact })
-      }
-    } catch (error) {
-      console.error(error)
-      if (showError) showError('Falha ao enviar WhatsApp')
-      else alert('Falha ao enviar WhatsApp')
-      notifyEmergencyAction({ action: 'whatsapp', contact, status: 'error' })
-    } finally {
-      setSending(false)
-    }
+  const whatsAppLink = (contact) => {
+    const phone = formatPhoneForWhatsApp(contact.phone)
+    if (!phone) return null
+    const message = buildEmergencyWhatsAppMessage({
+      contactName: contact.name,
+      requesterName: currentUser?.name,
+      assistedName: currentUser?.name,
+    })
+    return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
   }
 
   const handleDraftChange = (field) => (event) => {
@@ -279,6 +233,10 @@ export default function EmergencyPopup({ isOpen, onClose }) {
 
     if (!name || !phone) {
       if (showError) showError('Informe nome e telefone para adicionar o contato.')
+      return
+    }
+    if (!normalizeContactPhone(phone)) {
+      if (showError) showError('Informe um telefone válido com DDD ou um número de emergência.')
       return
     }
 
@@ -361,18 +319,6 @@ export default function EmergencyPopup({ isOpen, onClose }) {
     })
   }
 
-  const handleAmbulanceCall = () => {
-    const number = '192'
-    const tel = `tel:${number}`
-    try {
-      window.location.href = tel
-      notifyEmergencyAction({ action: 'ligacao-ambulancia', contact: { phone: number } })
-    } catch (error) {
-      console.warn('Não foi possível abrir o discador automaticamente', error)
-      if (showInfo) showInfo('Disque 192 em seu telefone para atendimento do SAMU.')
-    }
-  }
-
   const handleShowContacts = () => {
     if (!contactSectionRef.current) return
     contactSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -404,10 +350,10 @@ export default function EmergencyPopup({ isOpen, onClose }) {
             <h2>Como podemos te ajudar?</h2>
             <p>Alcance rapidamente o SAMU ou alguém de confiança. Você pode gerenciar contatos e enviar mensagens em segundos.</p>
             <div className="emergency-header__cta">
-              <button type="button" className="cta-button cta-button--primary" onClick={handleAmbulanceCall}>
+              <a className="cta-button cta-button--primary" href="tel:192">
                 <PhoneCall size={18} aria-hidden="true" />
                 <span>Ligar 192</span>
-              </button>
+              </a>
               <button type="button" className="cta-button" onClick={handleShowContacts}>
                 <Users size={18} aria-hidden="true" />
                 <span>Ver contatos</span>
@@ -431,6 +377,7 @@ export default function EmergencyPopup({ isOpen, onClose }) {
                     ? `${mergedContacts.length} contato${mergedContacts.length === 1 ? '' : 's'} disponível${mergedContacts.length === 1 ? '' : 's'}`
                     : 'Adicione contatos para facilitar o socorro.'}
                 </p>
+                <p>As ligações e mensagens dependem do aplicativo do dispositivo. Confirme o envio no WhatsApp.</p>
               </div>
               <button
                 type="button"
@@ -463,26 +410,26 @@ export default function EmergencyPopup({ isOpen, onClose }) {
                         ) : null}
                       </div>
                       <div className="contact-card__actions" role="group" aria-label={`Ações para ${contact.name}`}>
-                        <button
-                          type="button"
+                        <a
                           className="contact-button contact-button--call"
-                          onClick={() => handleCall(contact)}
-                          disabled={calling}
+                          href={formatPhoneForDialing(contact.phone) ? `tel:${formatPhoneForDialing(contact.phone)}` : undefined}
+                          aria-disabled={!normalizeContactPhone(contact.phone)}
                           aria-label={`Ligar para ${contact.name}`}
                         >
                           <FaPhoneAlt aria-hidden="true" />
                           <span>Ligar</span>
-                        </button>
-                        <button
-                          type="button"
+                        </a>
+                        <a
                           className="contact-button contact-button--whatsapp"
-                          onClick={() => handleWhatsApp(contact)}
-                          disabled={sending}
-                          aria-label={`Enviar WhatsApp para ${contact.name}`}
+                          href={whatsAppLink(contact) || undefined}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-disabled={!whatsAppLink(contact)}
+                          aria-label={`Abrir WhatsApp para ${contact.name}`}
                         >
                           <FaWhatsapp aria-hidden="true" />
                           <span>WhatsApp</span>
-                        </button>
+                        </a>
                         {allowRemoval && (
                           <button
                             type="button"

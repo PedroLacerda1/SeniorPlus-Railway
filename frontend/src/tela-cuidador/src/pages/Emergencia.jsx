@@ -13,6 +13,8 @@ import {
   mapEmergencyContactToPayload,
   normalizeCpf,
   normalizeEmergencyContact,
+  normalizeContactPhone,
+  formatPhoneForDialing,
 } from '../../../utils/emergency'
 import "../styles/Emergencia.css"
 import BackButton from "../../../components/BackButton"
@@ -21,6 +23,7 @@ import { Loader2 } from 'lucide-react'
 
 const EMERGENCY_ACTIONS = new Set([
   'ligacao',
+  'ligacao-ambulancia',
   'whatsapp',
   'sms',
   'localizacao',
@@ -44,9 +47,8 @@ function Emergencia() {
     : accountIdentity
       ? `emergencyCustomNumbers:account:${accountIdentity}`
       : null
-  const [calling, setCalling] = useState(false)
-  const [sendingSMS, setSendingSMS] = useState(false)
   const [showEmergencyInfo, setShowEmergencyInfo] = useState(false)
+  const [locationUrl, setLocationUrl] = useState("")
   const [showAddNumberForm, setShowAddNumberForm] = useState(false)
   const [customContactsState, setCustomContactsState] = useState({ storageKey: null, contacts: [] })
   const customNumbers = useMemo(
@@ -169,98 +171,57 @@ function Emergencia() {
     }
   }
 
-  if (!elderlyData?.emergencyContact) {
-    emergencyContacts.unshift({
-      id: 'placeholder_contact',
-      name: elderlyData?.emergencyContactName || 'Contato de Emergência',
-      phone: '119XXXXXXXX',
-      relation: 'Familiar',
-    })
-  }
-
   useEffect(() => {
     if (!emergencyContactsStorageKey || customContactsState.storageKey !== emergencyContactsStorageKey) return
     localStorage.setItem(emergencyContactsStorageKey, JSON.stringify(customNumbers))
   }, [customContactsState, customNumbers, emergencyContactsStorageKey])
-
-  const handleEmergencyCall = (contact) => {
-    setCalling(true)
-
-    // Simulação de chamada
-    setTimeout(() => {
-      setCalling(false)
-      showSuccess(`Chamada para ${contact.name} realizada com sucesso!`)
-      notifyEmergencyAction({ action: 'ligacao', contact })
-    }, 2000)
-  }
-
-  const handleSendSMS = (contact) => {
-    setSendingSMS(true)
-
-    // Simulação de envio de SMS
-    setTimeout(() => {
-      setSendingSMS(false)
-      showSuccess(`SMS enviado para ${contact.name} com sucesso!`)
-      notifyEmergencyAction({ action: 'sms', contact })
-    }, 2000)
-  }
 
   const handleShowEmergencyInfo = () => {
     setShowEmergencyInfo(!showEmergencyInfo)
   }
 
   const handleShareLocation = () => {
-    showInfo("Compartilhando localização atual...")
-
-    // Simulação de compartilhamento de localização
-    setTimeout(() => {
-      showSuccess("Localização compartilhada com sucesso!")
-      const locationContact = {
-        id: elderlyData?.emergencyContact ? 'primary_contact' : 'location_share',
-        name: elderlyData?.emergencyContactName || 'Contato de Emergência',
-        phone: elderlyData?.emergencyContact || '',
-      }
-      notifyEmergencyAction({ action: 'localizacao', contact: locationContact })
-    }, 2000)
+    if (!navigator.geolocation) {
+      showError("Localização indisponível neste dispositivo.")
+      return
+    }
+    setLocationUrl("")
+    showInfo("Obtendo a localização deste dispositivo...")
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      const url = `https://www.google.com/maps?q=${coords.latitude},${coords.longitude}`
+      setLocationUrl(url)
+      showInfo("Localização obtida. Use o link para compartilhar com seu contato.")
+    }, () => showError("Não foi possível obter a localização. Verifique a permissão do navegador."))
   }
 
-  const handleSendWhatsApp = (contact) => {
-    (async () => {
-      try {
-        const phone = formatPhoneForWhatsApp(contact.phone || "")
-        if (!phone) {
-          showError('Telefone inválido para envio via WhatsApp')
-          return
-        }
-
-        const message = buildEmergencyWhatsAppMessage({
-          contactName: contact.name,
-          requesterName: currentUser?.name,
-          assistedName: elderlyData?.name,
-        })
-
-        // Tentar enviar via backend seguro primeiro
-        try {
-          await api.post('/api/whatsapp/send', { phone, message })
-          showSuccess(`Mensagem enviada via servidor para ${contact.name}`)
-          notifyEmergencyAction({ action: 'whatsapp', contact })
-          return
-        } catch (err) {
-          console.warn('Envio via backend falhou, abrindo wa.me como fallback', err)
-        }
-
-        // Fallback: abrir wa.me
-        const text = encodeURIComponent(message)
-        const url = `https://wa.me/${phone}?text=${text}`
-        window.open(url, '_blank')
-        showSuccess(`Abrindo WhatsApp para ${contact.name}`)
-        notifyEmergencyAction({ action: 'whatsapp', contact })
-      } catch (e) {
-        console.error(e)
-        showError('Falha ao tentar enviar mensagem via WhatsApp')
-        notifyEmergencyAction({ action: 'whatsapp', contact, status: 'error' })
+  const shareLocationLink = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Localização atual", url: locationUrl })
+        showInfo("Confirme o envio no aplicativo escolhido.")
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(locationUrl)
+        showInfo("Link copiado. Envie-o para seu contato.")
+      } else {
+        showError("Compartilhamento indisponível. Abra ou copie o link exibido.")
       }
-    })()
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        console.error("Falha ao compartilhar localização", error)
+        showError("Não foi possível compartilhar o link. Abra ou copie o link exibido.")
+      }
+    }
+  }
+
+  const whatsAppLink = (contact) => {
+    const phone = formatPhoneForWhatsApp(contact.phone)
+    if (!phone) return null
+    const message = buildEmergencyWhatsAppMessage({
+      contactName: contact.name,
+      requesterName: currentUser?.name,
+      assistedName: elderlyData?.name,
+    })
+    return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
   }
 
   const handleAddNumber = () => {
@@ -285,6 +246,10 @@ function Emergencia() {
   const handleSaveNumber = async () => {
     if (!newNumber.name || !newNumber.phone) {
       showError("Nome e telefone são obrigatórios!")
+      return
+    }
+    if (!normalizeContactPhone(newNumber.phone)) {
+      showError("Informe um telefone válido com DDD ou um número de emergência.")
       return
     }
 
@@ -409,7 +374,7 @@ function Emergencia() {
                   <circle cx="12" cy="10" r="3" />
                   <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
                 </svg>
-                Compartilhar Localização
+                Compartilhar localização deste dispositivo
               </button>
               <button className="emergency-button show-info" onClick={handleShowEmergencyInfo}>
                 <svg
@@ -430,6 +395,16 @@ function Emergencia() {
                 {showEmergencyInfo ? "Ocultar Informações" : "Mostrar Informações"}
               </button>
             </div>
+
+            {locationUrl && (
+              <div className="emergency-location-result">
+                <p>Localização deste dispositivo, não necessariamente do idoso:</p>
+                <a href={locationUrl} target="_blank" rel="noopener noreferrer">Abrir link da localização</a>
+                <button className="emergency-button share-location" type="button" onClick={shareLocationLink}>
+                  Compartilhar ou copiar link
+                </button>
+              </div>
+            )}
 
             {showEmergencyInfo && (
               <div className="emergency-info">
@@ -493,9 +468,10 @@ function Emergencia() {
             <div className="emergency-contacts-header">
               <h2>Contatos de Emergência</h2>
             </div>
+            <p>As ligações e mensagens dependem do aplicativo do dispositivo. Confirme o envio no SMS ou WhatsApp.</p>
             <div className="emergency-contacts">
-              {emergencyContacts.map((contact, index) => (
-                <div key={index} className="emergency-contact-card">
+              {emergencyContacts.map((contact) => (
+                <div key={contact.id} className="emergency-contact-card">
                   <div className="emergency-contact-info">
                     <h3 className="emergency-contact-name">{contact.name}</h3>
                     <p className="emergency-contact-relation">{contact.relation}</p>
@@ -517,11 +493,12 @@ function Emergencia() {
                     </p>
                   </div>
                   <div className="emergency-contact-actions">
-                    <button
+                    <a
                       className="emergency-contact-call"
-                      onClick={() => handleEmergencyCall(contact)}
-                      disabled={calling}
-                      title="Ligar"
+                      href={formatPhoneForDialing(contact.phone) ? `tel:${formatPhoneForDialing(contact.phone)}` : undefined}
+                      aria-label={`Ligar para ${contact.name}`}
+                      aria-disabled={!normalizeContactPhone(contact.phone)}
+                      title={normalizeContactPhone(contact.phone) ? "Ligar" : "Telefone inválido"}
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
@@ -536,12 +513,13 @@ function Emergencia() {
                       >
                         <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
                       </svg>
-                    </button>
-                    <button
+                    </a>
+                    <a
                       className="emergency-contact-sms"
-                      onClick={() => handleSendSMS(contact)}
-                      disabled={sendingSMS}
-                      title="Enviar SMS"
+                      href={formatPhoneForWhatsApp(contact.phone) ? `sms:${formatPhoneForDialing(contact.phone)}` : undefined}
+                      aria-label={`Abrir SMS para ${contact.name}`}
+                      aria-disabled={!formatPhoneForWhatsApp(contact.phone)}
+                      title={formatPhoneForWhatsApp(contact.phone) ? "Abrir SMS" : "SMS indisponível para este número"}
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
@@ -556,14 +534,18 @@ function Emergencia() {
                       >
                         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                       </svg>
-                    </button>
-                    <button
+                    </a>
+                    <a
                       className="emergency-contact-whatsapp"
-                      onClick={() => handleSendWhatsApp(contact)}
-                      title="Enviar WhatsApp"
+                      href={whatsAppLink(contact) || undefined}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Abrir WhatsApp para ${contact.name}`}
+                      aria-disabled={!whatsAppLink(contact)}
+                      title={whatsAppLink(contact) ? "Abrir WhatsApp" : "WhatsApp indisponível para este número"}
                     >
                       <FaWhatsapp size={20} />
-                    </button>
+                    </a>
                   </div>
                 </div>
               ))}
@@ -715,7 +697,7 @@ function Emergencia() {
                     </p>
                     {number.description && <p className="custom-number-description">{number.description}</p>}
                     <div className="custom-number-actions">
-                      <button className="custom-number-call" onClick={() => handleEmergencyCall(number)}>
+                      <a className="custom-number-call" href={formatPhoneForDialing(number.phone) ? `tel:${formatPhoneForDialing(number.phone)}` : undefined} aria-disabled={!normalizeContactPhone(number.phone)}>
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
                           width="16"
@@ -730,14 +712,18 @@ function Emergencia() {
                           <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
                         </svg>
                         Ligar
-                      </button>
-                      <button
+                      </a>
+                      <a
                         className="custom-number-whatsapp"
-                        onClick={() => handleSendWhatsApp(number)}
-                        title="Enviar WhatsApp"
+                        href={whatsAppLink(number) || undefined}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-disabled={!whatsAppLink(number)}
+                        aria-label={`Abrir WhatsApp para ${number.name}`}
+                        title={whatsAppLink(number) ? "Abrir WhatsApp" : "WhatsApp indisponível para este número"}
                       >
                         <FaWhatsapp size={16} />
-                      </button>
+                      </a>
                       <button
                         className="custom-number-delete"
                         onClick={() => handleDeleteNumber(number)}

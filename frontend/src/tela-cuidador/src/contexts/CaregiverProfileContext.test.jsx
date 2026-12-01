@@ -38,7 +38,7 @@ test("preserves legacy data until a successful server save and reloads the remot
   expect(await screen.findByText("pronto")).toBeInTheDocument()
   expect(screen.getByText("Legado")).toBeInTheDocument()
   fireEvent.click(screen.getByText("Salvar"))
-  await waitFor(() => expect(screen.getByText("Atualizado")).toBeInTheDocument())
+  expect(await screen.findByText("Atualizado")).toBeInTheDocument()
   expect(api.put).toHaveBeenCalledWith("/api/v1/caregiver-profile", expect.objectContaining({ displayName: "Atualizado" }))
   view.unmount()
   render(<CaregiverProfileProvider><Probe /></CaregiverProfileProvider>)

@@ -19,37 +19,6 @@ import { useToast } from '../../../contexts/ToastContext';
 import { useUser } from '../../../tela-cuidador/src/contexts/UserContext';
 import { api } from '../../../tela-auth/src/services/api';
 
-const toIsoDate = (value) => {
-  if (!value) return null;
-  if (value instanceof Date) {
-    const year = value.getFullYear();
-    const month = `${value.getMonth() + 1}`.padStart(2, '0');
-    const day = `${value.getDate()}`.padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
-  if (typeof value === 'string') {
-    return value.slice(0, 10);
-  }
-  return null;
-};
-
-const filterMedicamentosByDate = (lista, targetDate) => {
-  const targetIso = toIsoDate(targetDate);
-  if (!targetIso) return [];
-  return (lista || []).filter((med) => {
-    const inicio = toIsoDate(med.dataInicio || med.data_inicio);
-    if (!inicio) return false;
-    const fim = toIsoDate(med.dataFim || med.data_fim);
-    const repetir = med.repetirDiariamente ?? med.repetir_diariamente ?? false;
-    const isAfterStart = inicio <= targetIso;
-    const isBeforeEnd = !fim || targetIso <= fim;
-    if (repetir || (fim && fim !== inicio)) {
-      return isAfterStart && isBeforeEnd;
-    }
-    return inicio === targetIso;
-  });
-};
- 
 const addDays = (date, days) => {
   const result = new Date(date);
   result.setDate(result.getDate() + days);
@@ -66,7 +35,7 @@ const CalendarioAgenda = () => {
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState("");
   const [eventosHojeApi, setEventosHojeApi] = useState([]);
-  const [medicamentosHojeApi, setMedicamentosHojeApi] = useState([]);
+  const medicamentosHoje = getTodayMedications?.() || [];
   const liveRef = useRef(null); // região live para leitores de tela
   const [filtroTipos, setFiltroTipos] = useState([]); // tipos ativos
   const [mostrarFiltro, setMostrarFiltro] = useState(false);
@@ -221,7 +190,7 @@ const CalendarioAgenda = () => {
     if (e.key === 'PageDown') alterarMes('proximo');
   };
 
-  // Integração com API (graciosa): busca eventos e medicamentos de hoje do idoso quando houver id
+  // Busca eventos de hoje do idoso quando houver id
   useEffect(() => {
     let cancelado = false;
     const fetchHoje = async () => {
@@ -231,20 +200,12 @@ const CalendarioAgenda = () => {
         setLoading(true);
         setErro("");
         lastToastRef.current = "";
-        const [evtResp, medResp] = await Promise.allSettled([
-          api.listEventosDeHoje(cpf),
-          api.listMedicamentos(cpf),
-        ]);
+        const [evtResp] = await Promise.allSettled([api.listEventosDeHoje(cpf)]);
         if (!cancelado) {
           if (evtResp.status === 'fulfilled' && Array.isArray(evtResp.value)) {
             setEventosHojeApi(evtResp.value);
           } else {
             setEventosHojeApi([]);
-          }
-          if (medResp.status === 'fulfilled' && Array.isArray(medResp.value)) {
-            setMedicamentosHojeApi(filterMedicamentosByDate(medResp.value, new Date()));
-          } else {
-            setMedicamentosHojeApi([]);
           }
         }
       } catch (e) {
@@ -512,23 +473,13 @@ const CalendarioAgenda = () => {
         <div className="eventos-lista">
           <h4>
             Medicamentos de hoje
-            {(() => {
-              try {
-                const medsCtx = (getTodayMedications && getTodayMedications()) || [];
-                const medsApi = Array.isArray(medicamentosHojeApi) ? medicamentosHojeApi : [];
-                const meds = [...medsCtx, ...medsApi];
-                return <span> ({meds.length})</span>
-              } catch (_) { return null }
-            })()}
+            <span> ({medicamentosHoje.length})</span>
           </h4>
           <div className="eventos-scroll">
-            {(() => {
-              try {
-                const medsCtx = (getTodayMedications && getTodayMedications()) || [];
-                const medsApi = Array.isArray(medicamentosHojeApi) ? medicamentosHojeApi : [];
-                const meds = [...medsCtx, ...medsApi];
-                if (!meds || meds.length === 0) return <p>Nenhum medicamento para hoje.</p>;
-                return meds.map((med, idx) => (
+            {medicamentosHoje.length === 0 ? (
+              <p>Nenhum medicamento para hoje.</p>
+            ) : (
+              medicamentosHoje.map((med, idx) => (
                   <div key={med.id || `med-${idx}`} className="evento-card tipo-medicacao" aria-label={`Medicamento ${med.name || med.nome || `#${idx + 1}`}`}>
                     <div className="evento-data">
                       <strong>{med.name || med.nome || `Medicamento ${idx + 1}`}</strong>
@@ -540,11 +491,8 @@ const CalendarioAgenda = () => {
                       <small className="evento-status">Horários: {String(med.horarios)}</small>
                     ) : null}
                   </div>
-                ));
-              } catch (e) {
-                return <p>Não foi possível carregar os medicamentos.</p>;
-              }
-            })()}
+              ))
+            )}
           </div>
         </div>
 

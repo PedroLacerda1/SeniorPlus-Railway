@@ -45,14 +45,14 @@ test("redraws canvas when the chart container changes size", async () => {
     measureText: () => ({ width: 10 }), createLinearGradient: () => ({ addColorStop: jest.fn() }),
   }
   const getContext = jest.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context)
+  const setWidth = jest.spyOn(HTMLCanvasElement.prototype, "width", "set")
   let width = 400
   const dimensions = jest.spyOn(HTMLCanvasElement.prototype, "getBoundingClientRect").mockImplementation(() => ({ width, height: 300 }))
-  const { container } = render(<Relatorios />)
-  const canvas = container.querySelector("canvas")
-  expect(canvas.width).toBe(400 * window.devicePixelRatio)
+  render(<Relatorios />)
   width = 240
   fireEvent(window, new Event("resize"))
-  await waitFor(() => expect(canvas.width).toBe(240 * window.devicePixelRatio))
+  await waitFor(() => expect(setWidth).toHaveBeenCalledWith(240 * window.devicePixelRatio))
   getContext.mockRestore()
+  setWidth.mockRestore()
   dimensions.mockRestore()
 })

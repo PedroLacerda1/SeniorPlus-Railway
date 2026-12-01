@@ -5,13 +5,40 @@ export const DEFAULT_EMERGENCY_CONTACTS = [
 ]
 
 export const formatPhoneForWhatsApp = (phone = '') => {
-  const digits = String(phone || '').replace(/\D/g, '')
-  if (!digits) return null
+  const digits = normalizeContactPhone(phone)
+  if (!digits || digits.length < 10) return null
+  if (String(phone).trim().startsWith('+')) return digits
   if (digits.length <= 11) return `55${digits}`
   return digits
 }
 
 const cleanDigits = (value) => String(value || '').replace(/\D/g, '')
+
+export const normalizeContactPhone = (phone = '') => {
+  const value = String(phone || '').trim()
+  if (!/^\+?[\d\s().-]+$/.test(value)) return null
+  const digits = cleanDigits(value)
+  if (['190', '192', '193'].includes(digits) || (digits.length >= 10 && digits.length <= 15)) return digits
+  return null
+}
+
+export const formatPhoneForDialing = (phone = '') => {
+  const digits = normalizeContactPhone(phone)
+  if (!digits) return null
+  return `${String(phone).trim().startsWith('+') ? '+' : ''}${digits}`
+}
+
+export const unverifiedEmergencyMessage = (action, contactName) => {
+  const actions = {
+    whatsapp: 'WhatsApp',
+    sms: 'SMS',
+    ligacao: 'ligação',
+    'ligacao-ambulancia': 'ligação para o SAMU',
+    localizacao: 'compartilhamento de localização',
+  }
+  if (!actions[action]) return null
+  return `Registro de ${actions[action]}${contactName ? ` para ${contactName}` : ''}; resultado não confirmado.`
+}
 
 export const normalizeCpf = (value) => {
   if (!value) return ''
@@ -215,12 +242,10 @@ export const emitEmergencyNotification = ({
   if (typeof addNotification !== 'function' || !contact) return
 
   const resolveMessage = () => {
-    if (action === 'whatsapp') return `WhatsApp enviado para ${contact.name}`
-    if (action === 'ligacao') return `Ligação acionada para ${contact.name}`
-    if (action === 'sms') return `SMS enviado para ${contact.name}`
     if (action === 'contato-adicionado') return `Contato de emergência adicionado: ${contact.name}`
     if (action === 'contato-removido') return `Contato de emergência removido: ${contact.name}`
-    if (action === 'localizacao') return `Localização compartilhada com ${contact.name}`
+    const unverified = unverifiedEmergencyMessage(action, contact.name)
+    if (unverified) return unverified
     return `Ação de emergência executada com ${contact.name}`
   }
 

@@ -25,20 +25,20 @@ test("requires acceptance and submits the accepted version with the registration
   fireEvent.change(screen.getByLabelText("Você é um..."), { target: { value: "ROLE_CUIDADOR" } })
   fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "senha123" } })
   fireEvent.change(screen.getByLabelText("Confirmar senha"), { target: { value: "senha123" } })
-  fireEvent.submit(screen.getByRole("button", { name: "Registrar" }).closest("form"))
+  fireEvent.submit(screen.getByRole("form", { name: "Cadastro" }))
   expect(mockRegister).not.toHaveBeenCalled()
   expect(screen.getByText("É necessário aceitar os termos de uso.")).toBeInTheDocument()
   fireEvent.click(screen.getByLabelText("Li e aceito os termos de uso."))
   expect(screen.queryByText("É necessário aceitar os termos de uso.")).not.toBeInTheDocument()
-  fireEvent.submit(screen.getByRole("button", { name: "Registrar" }).closest("form"))
+  fireEvent.submit(screen.getByRole("form", { name: "Cadastro" }))
   await waitFor(() => expect(mockRegister).toHaveBeenCalledWith(expect.objectContaining({
     aceitaTermos: true, versaoTermos: "1.0-minuta", tipoUsuario: "Cuidador",
   })))
 })
 
 test("opens and closes the terms without accepting them or submitting the form", () => {
-  const { container } = render(<Register />)
-  const dialog = container.querySelector("dialog")
+  render(<Register />)
+  const dialog = screen.getByRole("dialog", { hidden: true })
   dialog.showModal = () => { dialog.setAttribute("open", "") }
   dialog.close = () => {
     dialog.removeAttribute("open")

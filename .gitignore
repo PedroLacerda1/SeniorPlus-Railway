@@ -8,6 +8,8 @@
 # Arquivos de Build do Frontend (Gerados automaticamente)
 /frontend/build
 /frontend/dist
+/frontend/cypress/screenshots
+/frontend/cypress/videos
 
 # Local environment files and credentials
 **/.env

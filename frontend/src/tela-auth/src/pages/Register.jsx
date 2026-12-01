@@ -180,7 +180,7 @@ function Register() {
           </div>
         )}
 
-        <form className="auth-form" onSubmit={handleSubmit}>
+        <form className="auth-form" aria-label="Cadastro" onSubmit={handleSubmit}>
           {/* Campos existentes... (Nome, Cpf, Email) */}
           {/* ... (código do campo Nome) */}
           <div className="auth-form-group">

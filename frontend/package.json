@@ -28,6 +28,8 @@
     "build": "react-scripts build",
     "lint": "eslint --ext js,jsx src --max-warnings=1000",
     "test": "react-scripts test",
+    "cypress:open": "cypress open",
+    "cypress:run": "cypress run",
     "eject": "react-scripts eject"
   },
   "browserslist": {
@@ -41,5 +43,8 @@
       "last 1 firefox version",
       "last 1 safari version"
     ]
+  },
+  "devDependencies": {
+    "cypress": "^15.21.2"
   }
 }

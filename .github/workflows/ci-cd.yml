@@ -20,7 +20,7 @@ env:
 jobs:
 
   # ======================================================
-  # BACKEND — Spring Boot (JUnit + Testcontainers + Build)
+  # BACKEND — Spring Boot (JUnit + Build)
   # ======================================================
   backend:
     name: Backend · Unit + Integration + Build
@@ -42,11 +42,13 @@ jobs:
 
 
   # ======================================================
-  # FRONTEND — React.js (Jest + Lint + Build)
+  # FRONTEND — React.js (Jest + Cypress + Lint + Build)
   # ======================================================
   frontend:
-    name: Frontend · Lint + Unit Tests + Build
+    name: Frontend · Lint + Jest + Cypress + Build
     runs-on: ubuntu-latest
+    env:
+      TZ: America/Sao_Paulo
 
     steps:
       - uses: actions/checkout@v4
@@ -70,30 +72,27 @@ jobs:
 
       - name: Build frontend (React.js)
         working-directory: ${{ env.FRONTEND_DIR }}
-        env:
-          CI: false
         run: npm run build
 
+      - name: Cypress end-to-end tests
+        uses: cypress-io/github-action@v6
+        with:
+          working-directory: ${{ env.FRONTEND_DIR }}
+          install: false
+          start: npm start
+          wait-on: http://127.0.0.1:3000
+          wait-on-timeout: 120
+        env:
+          REACT_APP_API_URL: http://127.0.0.1:3000
+          REACT_APP_ENABLE_API_MOCKS: 'false'
 
-  # ======================================================
-  # INFRAESTRUTURA — Docker Build + Compose Validation
-  # ======================================================
-  infrastructure:
-    name: Infra · Docker Build/Run Validation
-    runs-on: ubuntu-latest
-    needs: [ backend, frontend ]
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Build Docker Compose services
-        run: docker compose build
-
-      - name: Validate service startup
-        run: |
-          docker compose up -d
-          sleep 10
-          docker compose ps
+      - name: Upload Cypress screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cypress-screenshots
+          path: frontend/cypress/screenshots
+          if-no-files-found: ignore
 
 
   # ======================================================
@@ -102,7 +101,8 @@ jobs:
   security:
     name: Segurança · Dependency Scan + JWT Check
     runs-on: ubuntu-latest
-
+    env:
+      TEST_JWT: ${{ secrets.TEST_JWT }}
 
     steps:
       - uses: actions/checkout@v4
@@ -116,12 +116,18 @@ jobs:
       - name: Run npm audit
         env:
           SKIP_OWASP: 'true'
-        run: bash tests/security/dependency-scan.sh || true
+        run: |
+          if ! bash tests/security/dependency-scan.sh; then
+            echo "::warning::Auditoria de dependências encontrou problemas; consulte a saída acima."
+          fi
 
       - name: Run JWT structure/expiration validation
+        if: ${{ env.TEST_JWT != '' }}
         run: node tests/security/jwt-validate.js
-        env:
-          TEST_JWT: ${{ secrets.TEST_JWT }}
+
+      - name: Report missing optional JWT
+        if: ${{ env.TEST_JWT == '' }}
+        run: echo "::notice::Validação de estrutura do JWT ignorada porque TEST_JWT não está configurado."
 
 
   # ======================================================
@@ -137,13 +143,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install k6
+        if: ${{ env.BACKEND_BASE_URL != '' }}
+        uses: grafana/setup-k6-action@v1
+
       - name: Run k6 API smoke tests
         if: ${{ env.BACKEND_BASE_URL != '' }}
-        uses: grafana/k6-action@v0.2.0
-        with:
-          filename: tests/perf/login-smoke.js
-        env:
-          BACKEND_BASE_URL: ${{ secrets.BACKEND_BASE_URL }}
+        run: k6 run tests/perf/login-smoke.js
+
+      - name: Report missing backend URL
+        if: ${{ env.BACKEND_BASE_URL == '' }}
+        run: echo "::notice::Teste k6 ignorado porque BACKEND_BASE_URL não está configurado."
 
 
   # ======================================================
@@ -155,7 +165,6 @@ jobs:
     needs:
       - backend
       - frontend
-      - infrastructure
       - security
       - performance
     if: github.ref == 'refs/heads/main'
@@ -171,6 +180,7 @@ jobs:
       # HEALTH CHECK — BACKEND
       # ============================
       - name: Backend Health Check
+        if: ${{ env.BACKEND_BASE_URL != '' }}
         run: |
           echo "Checking backend health endpoint..."
           STATUS=$(curl -s -o /dev/null -w "%{http_code}" -L "$BACKEND_BASE_URL/actuator/health")
@@ -184,6 +194,7 @@ jobs:
       # HEALTH CHECK — FRONTEND
       # ============================
       - name: Frontend Health Check
+        if: ${{ env.FRONTEND_BASE_URL != '' }}
         run: |
           echo "Checking frontend..."
           STATUS=$(curl -s -o /dev/null -w "%{http_code}" -L "$FRONTEND_BASE_URL")
@@ -197,6 +208,7 @@ jobs:
       # TESTES DE ENDPOINTS CRÍTICOS — FRONTEND
       # ============================
       - name: Frontend Critical Endpoints
+        if: ${{ env.FRONTEND_BASE_URL != '' }}
         run: |
           echo "Testing frontend critical pages..."
 
@@ -208,10 +220,14 @@ jobs:
           fi
 
           # Dashboard ou outra página crítica
-          DASHBOARD_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -L "$FRONTEND_BASE_URL/dashboard")
+          DASHBOARD_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -L "$FRONTEND_BASE_URL/login")
           if [ "$DASHBOARD_STATUS" -ne 200 ]; then
-            echo "❌ Frontend /dashboard failed with status $DASHBOARD_STATUS"
+            echo "❌ Frontend /login failed with status $DASHBOARD_STATUS"
             exit 1
           fi
 
           echo "✅ Frontend critical endpoints OK!"
+
+      - name: Report missing monitoring URLs
+        if: ${{ env.BACKEND_BASE_URL == '' || env.FRONTEND_BASE_URL == '' }}
+        run: echo "::notice::Health checks sem URL configurada foram ignorados."

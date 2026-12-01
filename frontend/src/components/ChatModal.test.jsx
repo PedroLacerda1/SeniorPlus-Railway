@@ -32,7 +32,7 @@ test("sends a caregiver message to the selected resident", async () => {
   render(<ChatModal />)
   const input = await screen.findByPlaceholderText("Digite sua mensagem...")
   fireEvent.change(input, { target: { value: "Olá" } })
-  fireEvent.submit(input.closest("form"))
+  fireEvent.submit(screen.getByRole("form", { name: "Enviar mensagem" }))
   await waitFor(() => expect(api.enviarMensagem).toHaveBeenCalledWith(
     expect.objectContaining({ cpf: mockElderly.cpf }), expect.objectContaining({ conteudo: "Olá" }),
   ))
@@ -44,7 +44,7 @@ test("removes the optimistic message and restores the draft if sending fails", a
   render(<ChatModal />)
   const input = await screen.findByPlaceholderText("Digite sua mensagem...")
   fireEvent.change(input, { target: { value: "Mensagem de teste" } })
-  fireEvent.submit(input.closest("form"))
+  fireEvent.submit(screen.getByRole("form", { name: "Enviar mensagem" }))
   await waitFor(() => expect(mockShowError).toHaveBeenCalledWith("Falha no envio"))
   expect(input).toHaveValue("Mensagem de teste")
   expect(screen.queryByText("Mensagem de teste")).not.toBeInTheDocument()

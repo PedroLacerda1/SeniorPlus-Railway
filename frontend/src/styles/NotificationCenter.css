@@ -300,6 +300,8 @@
 
 .notification-content {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .notification-item .notification-title {
@@ -378,4 +380,45 @@
   margin-bottom: 4px;
   stroke: currentColor;
   opacity: 0.75;
+}
+
+@media (max-width: 600px) {
+  .idoso-header__notifications,
+  .idoso-header .notification-center-container,
+  .caregiver-header .notification-center-container,
+  .app-header .notification-center-container {
+    position: static;
+  }
+
+  .idoso-header .notification-panel,
+  .caregiver-header .notification-panel,
+  .app-header .notification-panel {
+    top: calc(100% + 8px);
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: 360px;
+    max-height: min(70vh, calc(100vh - 100% - 20px));
+    margin-left: auto;
+    box-sizing: border-box;
+    overflow-y: auto;
+  }
+
+  .notification-header {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .notification-actions {
+    flex-wrap: wrap;
+  }
+
+  .notification-header,
+  .notification-permission {
+    flex-shrink: 0;
+  }
+
+  .notification-list {
+    min-height: 0;
+  }
 }

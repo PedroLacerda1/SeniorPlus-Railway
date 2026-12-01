@@ -29,7 +29,7 @@ test("does not display another account's cached data or data for a revoked link"
   api.listMedicamentos.mockResolvedValue([{ id: 1, nomeMedicamento: "Remédio autorizado", dosagem: "1", dataInicio: "2026-01-01" }])
   api.listEventos.mockResolvedValue([{ id: 1, titulo: "Evento autorizado", data: "2026-01-01" }])
   const view = render(<EventsProvider><MedicationProvider><Probe /></MedicationProvider></EventsProvider>)
-  await waitFor(() => expect(screen.getByText(/Histórico autorizado/)).not.toBeNull())
+  expect(await screen.findByText(/Histórico autorizado/)).not.toBeNull()
   expect(screen.queryByText(/antigo/)).toBeNull()
 
   mockAccount = { cpf: "22222222222", role: "caregiver" }

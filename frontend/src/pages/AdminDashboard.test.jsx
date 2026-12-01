@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import "@testing-library/jest-dom"
 import AdminDashboard from "./AdminDashboard"
 import { api } from "../tela-auth/src/services/api"
@@ -19,6 +19,6 @@ test("shows both approximate queue counts after an administrator checks them", a
   })
   render(<AdminDashboard />)
   fireEvent.click(screen.getByRole("button", { name: "Consultar fila" }))
-  await waitFor(() => expect(screen.getByText(/Fila de falhas: lembretes-medicacao-failed/)).toBeInTheDocument())
+  expect(await screen.findByText(/Fila de falhas: lembretes-medicacao-failed/)).toBeInTheDocument()
   expect(screen.getByText(/Fila: lembretes-medicacao · Mensagens aproximadas: 2/)).toBeInTheDocument()
 })

@@ -691,7 +691,7 @@ function ChatModal() {
                 </div>
 
                 {/* Input */}
-                <form className="chat-input-form" onSubmit={handleSendMessage}>
+                <form className="chat-input-form" aria-label="Enviar mensagem" onSubmit={handleSendMessage}>
                     <div className="chat-input-container">
                         <input
                             type="text"

@@ -431,6 +431,17 @@
   min-width: 110px;
 }
 
+.idoso-emergency-modal a.cta-button,
+.idoso-emergency-modal a.contact-button {
+  text-decoration: none;
+}
+
+.idoso-emergency-modal a[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 .contact-button--call {
   background: linear-gradient(135deg, #34d399, #16a34a);
   color: #022c22;

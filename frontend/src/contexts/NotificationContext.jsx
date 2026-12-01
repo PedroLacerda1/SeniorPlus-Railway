@@ -1,7 +1,7 @@
 import { createContext, useState, useContext, useEffect, useRef, useCallback, useMemo } from "react"
 import { useMedication } from "../tela-cuidador/src/contexts/MedicationContext"
 import { useEvents } from "../tela-cuidador/src/contexts/EventsContext"
-import { emitEmergencyNotification } from "../utils/emergency"
+import { emitEmergencyNotification, unverifiedEmergencyMessage } from "../utils/emergency"
 import { useToast } from "./ToastContext"
 import { useAuth } from "../tela-auth/src/contexts/AuthContext"
 import { useUser } from "../tela-cuidador/src/contexts/UserContext"
@@ -26,7 +26,12 @@ export const NotificationProvider = ({ children }) => {
 
   const [notificationState, setNotificationState] = useState({ storageKey: null, items: [] })
   const notifications = useMemo(
-    () => notificationState.storageKey === storageKey ? notificationState.items : [],
+    () => notificationState.storageKey === storageKey
+      ? notificationState.items.map((notification) => {
+        const message = unverifiedEmergencyMessage(notification.data?.action, notification.data?.contactName)
+        return message ? { ...notification, message } : notification
+      })
+      : [],
     [notificationState, storageKey],
   )
   const setNotifications = useCallback((update) => {
@@ -389,11 +394,8 @@ export const NotificationProvider = ({ children }) => {
       if (prefs.notificationsEnabled) {
         const title = payload.title || "Emergência"
         const contactName = payload.contact?.name || "contato de emergência"
-        const message = payload.action === "whatsapp"
-          ? `WhatsApp enviado para ${contactName}`
-          : payload.action === "ligacao"
-            ? `Ligação acionada para ${contactName}`
-            : `Ação de emergência com ${contactName}`
+        const message = unverifiedEmergencyMessage(payload.action, contactName) ||
+          `Ação de emergência com ${contactName}`
         if (prefs.soundEnabled && permission !== "granted") playNotificationSound()
         if (permission === "granted") {
           sendBrowserNotification(title, message, { silent: !prefs.soundEnabled })

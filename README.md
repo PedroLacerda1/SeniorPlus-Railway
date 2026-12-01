@@ -137,6 +137,28 @@ Funções principais:
 
 Local: `/tests`
 
+### Testes automatizados
+
+O workflow de CI executa os testes e o build do backend, lint e Jest do frontend, build de produção e Cypress, sem Docker. O deploy na Azure não é alterado por esse workflow.
+Os workflows de publicação de pacotes npm não são usados: o frontend é uma aplicação privada, não um pacote publicável.
+
+Para executar o Cypress localmente, use Node 20 ou superior e dois terminais no diretório `frontend`:
+
+1. Instale as dependências com `npm ci` e inicie o frontend com `npm start`.
+2. No segundo terminal, execute `npm run cypress:run` ou `npm run cypress:open`.
+
+Os testes usam `http://127.0.0.1:3000`. Para garantir o uso do servidor local, defina `REACT_APP_API_URL=http://127.0.0.1:3000` ao iniciar o frontend. No PowerShell:
+
+```powershell
+$env:REACT_APP_API_URL = "http://127.0.0.1:3000"
+$env:REACT_APP_ENABLE_API_MOCKS = "false"
+npm start
+```
+
+O Cypress intercepta as chamadas à API com respostas fictícias: cobre login, cadastro e termos, redefinição de senha, agenda e contatos de emergência. Ele não valida integração real com backend, e-mail, Azure ou WhatsApp e não envia mensagens. Os testes backend podem ser executados com `./mvnw verify` em `backend` (no Windows, `mvnw.cmd verify`).
+
+O teste k6, a validação de estrutura e expiração de JWT e os health checks dependem, respectivamente, de `BACKEND_BASE_URL`, `TEST_JWT` e das URLs `BACKEND_BASE_URL`/`FRONTEND_BASE_URL` configuradas nos secrets do GitHub. Se não estiverem configurados, esses testes são informados como ignorados. A auditoria de dependências registra um aviso quando encontra problemas; o scan OWASP completo é executado pelo workflow específico.
+
 ### 📌 Scripts JS (security/perf)
 - `perf/login-smoke.js`
 - `security/filter-audit.js`
