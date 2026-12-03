@@ -17,7 +17,11 @@
 # Dependências do Maven/Java (Back-end)
 /backend/target/
 *.log
+*.err
+*.bak
 scan.log
+/tmp_*.json
+/backend_logs.txt
 
 # Arquivos de IDE e Sistema
 .idea/

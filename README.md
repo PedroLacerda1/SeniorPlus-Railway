@@ -1,227 +1,157 @@
 # Senior+
 
-O **Senior+** é um sistema completo voltado para gestão de cuidados, interação entre cuidadores e idosos, programação de lembretes, dashboards, comunicação, segurança e automação.
+Plataforma web para cuidadores e idosos: medicamentos com lembretes por WhatsApp, agenda e eventos, chat, contatos de emergência, relatórios, perfis com foto e painel administrativo.
 
-O projeto é composto por:
-- **Frontend (React 19)**
-- **Backend (Spring Boot + Security + JWT)**
-- **Pasta dedicada a testes de performance e segurança**
-- **Infraestrutura completa com Docker, Railway e Nixpacks**
+## Sumário
+- [Arquitetura](#arquitetura)
+- [Como executar localmente](#como-executar-localmente)
+- [Variáveis de ambiente](#variáveis-de-ambiente)
+- [Testes](#testes)
+- [CI/CD](#cicd)
+- [Lembretes de medicação](#lembretes-de-medicação)
+- [Área administrativa](#área-administrativa)
+- [Deploy](#deploy)
+- [Estrutura do repositório](#estrutura-do-repositório)
 
----
+## Arquitetura
 
-## 📌 Sumário
-- [Visão Geral](#-visão-geral)
-- [Arquitetura do Projeto](#-arquitetura-do-projeto)
-- [Tecnologias — Frontend](#-tecnologias--frontend)
-- [Tecnologias — Backend](#-tecnologias--backend)
-- [Tecnologias — Testes e Segurança](#-tecnologias--testes-e-segurança)
-- [Infraestrutura, Deploy e DevOps](#-infraestrutura-deploy-e-devops)
-- [Estrutura do Repositório](#-estrutura-do-repositório)
-- [Licença](#-licença)
-- [Contribuições](#-contribuições)
-- [Contato](#-contato)
+| Parte | Tecnologia |
+|---|---|
+| Frontend | React 19, React Router 7, Create React App (`react-scripts`) |
+| Backend | Java 21, Spring Boot, Spring Security + JWT, Spring Data JPA, Flyway |
+| Banco | MySQL (H2 nos testes do backend) |
+| Armazenamento | Azure Blob Storage (fotos e anexos) e Azure Queue Storage (lembretes) |
+| Integrações | WhatsApp via CallMeBot, e-mail (redefinição de senha) |
+| Testes | Jest + Testing Library, Cypress, JUnit + Spring Test, k6 |
 
----
+O frontend estático e a API são publicados na Azure (Static Web Apps e serviço de API). Os arquivos `railway.json`, `nixpacks.toml`, `Procfile` e `docker-compose.yml` são do ambiente anterior e do uso local com RabbitMQ; o CI não usa Docker.
 
-## 🚀 Visão Geral
+## Como executar localmente
 
-O SeniorPlus combina uma arquitetura escalável e moderna utilizando:
+Pré-requisitos: Node 20 ou superior e JDK 21. O Maven Wrapper acompanha o projeto.
 
-- **React 19** no frontend  
-- **Spring Boot 3 + Spring Security + JWT** no backend  
-- **Docker multistage** (Node → Build → Nginx)  
-- **Testes automatizados** (Jest, JUnit, scripts JS)  
-- **Scans de segurança e scripts especializados**  
-- **Deploy via Railway / Nixpacks**  
-- **Contextos React, API centralizada e suporte PWA**
-
----
-
-## 🏗 Arquitetura do Projeto
-
-```
-frontend/   → SPA em React (auth, cuidador, idoso, landing)
-backend/    → API REST com Spring Boot + Security
-tests/      → Testes de performance, segurança e validações
-docker/     → Arquivos Docker + nginx.conf
-infra/      → railway.json, nixpacks.toml, scripts de build e execução
-```
-
----
-
-## 🎨 Tecnologias — Frontend
-
-### 📚 Linguagens e Frameworks
-- **React 19**  
-  - Evidência: `package.json`, `ReactDOM.createRoot`
-- **React Router v7**
-  - BrowserRouter em `src/main.jsx`
-- **Create React App / react-scripts**
-- **Node.js 20** (via Dockerfile)
-
-### 🧰 Ferramentas e Configurações
-- **npm** (scripts, lockfile)
-- **ESLint** (`.eslintrc.json`)
-- **Jest + Testing Library**
-- **PWA**
-  - `manifest.json`
-- **Variáveis de ambiente**
-  - `REACT_APP_API_URL`
-  - Arquivos: `.env`, `.env.production`
-
-### 🎨 Estilos
-- CSS modular por componente (`styles/*.css`)
-- CSS global (`main.css`)
-
-### 🧩 Bibliotecas
-- uuid  
-- react-icons / lucide-react  
-- emoji-picker-react  
-- react-calendar  
-- date-fns  
-- web-vitals  
-
-### 🔌 Contextos e Hooks
-Presentes em `/contexts`:
-- `AuthContext.jsx`
-- `ToastContext.jsx`
-- `ThemeContext.jsx`
-- `ChatContext.jsx`
-
-Funções principais:
-- Autenticação + JWT
-- Dark mode
-- Toasts
-- Chat
-
-### 🗂 Estrutura do frontend
-```
-/tela-auth
-/tela-cuidador
-/tela-idoso
-/tela-landing
-/components
-```
-
----
-
-## 🔧 Tecnologias — Backend
-
-### 🖥 Stack Principal
-- **Java + Spring Boot**
-- **Spring MVC** (controllers)
-- **Spring Security + JWT**
-  - `security/`, `JwtProperties.java`
-
-### 🗄 Persistência e Banco
-- **Flyway** (migrações SQL)
-  - `/resources/db/migration/*.sql`
-- **Spring Data JPA**
-- Configuração via:
-  - `application.properties`
-  - `.env`
-
-### 📬 Integrações Externas
-- **WhatsApp**
-  - `WhatsAppController.java`
-- **Envio de e-mail** (Java Mail)
-
-### 🧪 Testes Backend
-- JUnit + Spring Test  
-  - `SeniorplusApplicationTests.java`
-
----
-
-## 🛡 Tecnologias — Testes e Segurança
-
-Local: `/tests`
-
-### Testes automatizados
-
-O workflow de CI executa os testes e o build do backend, lint e Jest do frontend, build de produção e Cypress, sem Docker. O deploy na Azure não é alterado por esse workflow.
-Os workflows de publicação de pacotes npm não são usados: o frontend é uma aplicação privada, não um pacote publicável.
-
-Para executar o Cypress localmente, use Node 20 ou superior e dois terminais no diretório `frontend`:
-
-1. Instale as dependências com `npm ci` e inicie o frontend com `npm start`.
-2. No segundo terminal, execute `npm run cypress:run` ou `npm run cypress:open`.
-
-Os testes usam `http://127.0.0.1:3000`. Para garantir o uso do servidor local, defina `REACT_APP_API_URL=http://127.0.0.1:3000` ao iniciar o frontend. No PowerShell:
+**Backend** (porta 8080), em `backend`:
 
 ```powershell
-$env:REACT_APP_API_URL = "http://127.0.0.1:3000"
-$env:REACT_APP_ENABLE_API_MOCKS = "false"
+$env:SPRING_DATASOURCE_URL = "jdbc:mysql://localhost:3306/seniorplus"
+$env:SPRING_DATASOURCE_USERNAME = "usuario"
+$env:SPRING_DATASOURCE_PASSWORD = "senha"
+$env:JWT_SECRET = "um-segredo-longo-e-aleatorio"
+.\mvnw.cmd spring-boot:run
+```
+
+No Linux/macOS use `./mvnw spring-boot:run` e `export` no lugar de `$env:`. As migrações Flyway (`backend/src/main/resources/db/migration`) rodam na inicialização.
+
+**Frontend** (porta 3000), em `frontend`:
+
+```powershell
+npm ci
+$env:REACT_APP_API_URL = "http://localhost:8080"
 npm start
 ```
 
-O Cypress intercepta as chamadas à API com respostas fictícias: cobre login, cadastro e termos, redefinição de senha, agenda e contatos de emergência. Ele não valida integração real com backend, e-mail, Azure ou WhatsApp e não envia mensagens. Os testes backend podem ser executados com `./mvnw verify` em `backend` (no Windows, `mvnw.cmd verify`).
+## Variáveis de ambiente
 
-O teste k6, a validação de estrutura e expiração de JWT e os health checks dependem, respectivamente, de `BACKEND_BASE_URL`, `TEST_JWT` e das URLs `BACKEND_BASE_URL`/`FRONTEND_BASE_URL` configuradas nos secrets do GitHub. Se não estiverem configurados, esses testes são informados como ignorados. A auditoria de dependências registra um aviso quando encontra problemas; o scan OWASP completo é executado pelo workflow específico.
+Nunca grave valores reais no Git; use variáveis do serviço (Azure, GitHub Secrets) ou um `.env` local ignorado.
 
-### 📌 Scripts JS (security/perf)
-- `perf/login-smoke.js`
-- `security/filter-audit.js`
-- `security/jwt-validate.js`
+| Variável | Uso |
+|---|---|
+| `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | Conexão com o MySQL |
+| `JWT_SECRET`, `JWT_EXPIRATION_MINUTES` | Assinatura e validade do token |
+| `APP_FRONTEND_URL` | URL do frontend usada nos links dos e-mails |
+| `APP_TIME_ZONE` | Fuso dos lembretes (padrão `America/Sao_Paulo`) |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | Envio de e-mail de redefinição de senha |
+| `AZURE_STORAGE_CONNECTION_STRING` | Habilita Blob e Queue Storage |
+| `AZURE_STORAGE_CONTAINER_NAME` | Contêiner de anexos (padrão `anexos-seniorplus`) |
+| `AZURE_STORAGE_QUEUE_NAME` | Fila de lembretes (padrão `lembretes-medicacao`) |
+| `AZURE_STORAGE_FAILED_QUEUE_NAME` | Fila de falhas (padrão `lembretes-medicacao-failed`); deve ser diferente da principal |
+| `ZAP_WHATSAPP_APIKEY`, `ZAP_WHATSAPP_TELEFONE` | Chave CallMeBot e o telefone ao qual ela pertence |
+| `ADMIN_BOOTSTRAP_PASSWORD`, `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_NAME` | Primeiro administrador (ver [Área administrativa](#área-administrativa)) |
+| `REACT_APP_API_URL` | URL da API usada pelo frontend (definida no build) |
 
-### 🔒 Auditorias
-- `dependency-scan.sh`  
-  Script para análise de vulnerabilidades.
+## Testes
 
----
+Todos os comandos de frontend rodam em `frontend` e os de backend em `backend`.
 
-## 🧱 Infraestrutura, Deploy e DevOps
+| Suíte | Comando |
+|---|---|
+| Lint | `npm run lint` |
+| Jest | `npm test -- --watch=false` |
+| Cypress (headless) | `npm run cypress:run` |
+| Cypress (interface) | `npm run cypress:open` |
+| Backend | `.\mvnw.cmd verify` (`./mvnw verify` no Linux/macOS) |
 
-### 🐳 Docker
-- Dockerfile do frontend (multistage)
-- Dockerfile do backend
-- `.dockerignore`
+### Cypress
 
-### 🚀 Deploy
-- **Railway** (`railway.json`)
-- **Nixpacks** (`nixpacks.toml`)
+Os testes ficam em `frontend/cypress/e2e` e cobrem login, cadastro com aceite dos termos, redefinição de senha, rotas protegidas, validações de formulário, agenda do idoso, painel de notificações em tela pequena e contatos de emergência.
 
-### 🛡️ Área administrativa
+O Cypress **intercepta toda chamada à API** com respostas fictícias; qualquer requisição não prevista recebe HTTP 503. Por isso os testes não gravam dados, não enviam e-mail, SMS ou WhatsApp e não acessam a Azure. Eles também não comprovam a integração real com o backend.
+
+Para rodar localmente, sirva o frontend na porta 3000 e execute o Cypress em outro terminal:
+
+```powershell
+npm ci
+npm start                 # terminal 1
+npm run cypress:run       # terminal 2
+```
+
+Opcionalmente, teste o build de produção, como o CI faz: `npm run build` seguido de `npx serve@14 -s build -l 3000`.
+
+### Performance e segurança
+
+- `tests/perf/login-smoke.js`: smoke test k6 de login (`BACKEND_BASE_URL`).
+- `tests/security/jwt-validate.js`: valida estrutura e expiração de um JWT (`TEST_JWT`).
+- `tests/security/filter-audit.js` e `tests/security/dependency-scan.sh`: auditoria de filtros e de dependências.
+
+Detalhes em [docs/security-scans.md](docs/security-scans.md) e [docs/ci-secrets.md](docs/ci-secrets.md).
+
+## CI/CD
+
+O workflow [ci-cd.yml](.github/workflows/ci-cd.yml) roda em push e pull request para `main`:
+
+1. **Backend**: `mvn verify` (testes unitários e de integração e build).
+2. **Frontend**: lint, Jest, build de produção e Cypress; screenshots são anexados se o Cypress falhar.
+3. **Segurança**: `npm audit` (apenas avisa) e validação do JWT quando `TEST_JWT` existe.
+4. **Performance**: k6, quando `BACKEND_BASE_URL` existe.
+5. **Monitoramento** (somente em `main`): health checks de backend e frontend, quando as URLs existem.
+
+Os passos que dependem de secrets (`BACKEND_BASE_URL`, `FRONTEND_BASE_URL`, `TEST_JWT`) são informados como ignorados se o secret não estiver configurado. O workflow [security-scan.yml](.github/workflows/security-scan.yml) executa o scan OWASP completo toda segunda-feira e sob demanda. O CI não faz deploy: o envio para a Azure é feito à parte.
+
+## Lembretes de medicação
+
+1. A cada minuto, o backend verifica os medicamentos ativos e, no horário previsto, publica o lembrete na fila Azure `lembretes-medicacao`. Lembretes não são criados no cadastro do medicamento.
+2. Um consumidor lê a fila a cada 10 segundos e envia o WhatsApp ao idoso via CallMeBot.
+3. A cada falha o lembrete volta à fila. Após três tentativas, ele é movido para `lembretes-medicacao-failed` (criada se necessário). Lembretes com mais de 6 minutos de atraso não são enviados.
+4. A tabela `medication_reminder_deliveries` impede reenvio de um lembrete já entregue.
+
+O envio usa `ZAP_WHATSAPP_APIKEY` somente quando o telefone do idoso é igual a `ZAP_WHATSAPP_TELEFONE`. Sem essa correspondência, o backend tenta a chave legada guardada no cadastro do idoso e falha se ela não existir; esse é o motivo mais comum de mensagens na fila de falhas.
+
+Sem `AZURE_STORAGE_CONNECTION_STRING`, o backend envia direto, sem fila. Com `APP_REMINDERS_RABBITMQ_ENABLED=true` (e `SPRING_RABBITMQ_*`), usa RabbitMQ; o `docker-compose.yml` sobe esse cenário localmente.
+
+## Área administrativa
+
 - Acesse `/admin` com uma conta `ROLE_ADMIN`. A API também protege `/api/v1/admin/**`; esconder a rota na interface não é a barreira de segurança.
-- O bootstrap opcional cria o primeiro administrador quando `ADMIN_BOOTSTRAP_PASSWORD` estiver configurada e ainda não existir nenhuma conta administrativa. O e-mail padrão é `adm@seniorplus.com`; pode ser sobrescrito por `ADMIN_BOOTSTRAP_EMAIL`.
-- Configure `ADMIN_BOOTSTRAP_PASSWORD` como variável secreta no serviço backend do Railway ou no `.env` local (não a grave no Git). O valor precisa ter pelo menos 12 caracteres. Opcionalmente, defina `ADMIN_BOOTSTRAP_NAME`.
-- Depois do primeiro boot, remova a variável `ADMIN_BOOTSTRAP_PASSWORD` do ambiente. O bootstrap não altera contas existentes nem cria outro administrador se já houver um.
-- Usuários comuns podem ser desativados pelo painel para preservar dados de saúde e vínculos; contas desativadas não conseguem autenticar.
+- O painel lista e gerencia contas e vínculos, e consulta as contagens aproximadas das filas de lembretes e de falhas (não confirmam entrega). Há botão **Sair** no cabeçalho.
+- Para criar o primeiro administrador, defina `ADMIN_BOOTSTRAP_PASSWORD` (mínimo de 12 caracteres, como segredo) antes do primeiro boot. O e-mail padrão é `adm@seniorplus.com`; mude com `ADMIN_BOOTSTRAP_EMAIL`. O bootstrap só age se ainda não existir administrador e nunca altera contas existentes.
+- Depois do primeiro acesso, remova `ADMIN_BOOTSTRAP_PASSWORD` do ambiente.
+- Contas desativadas pelo painel não autenticam, mas seus dados e vínculos são preservados.
 
-### 📜 Scripts do projeto
-- `build.sh`
-- `start.sh`
-- `run_with_env.ps1`
-- Logs e configs de ambiente
+## Deploy
 
----
+- **Frontend**: Azure Static Web Apps. `REACT_APP_API_URL` precisa apontar para a API no momento do build.
+- **API**: Azure App Service (`https://app-seniorplus-api-adh9g3ehane3gucn.eastus-01.azurewebsites.net`), com as variáveis da tabela acima. O Swagger UI fica em `/swagger-ui/index.html` nesse mesmo endereço; o health check em `/actuator/health`.
+- **Banco**: o schema evolui pelas migrações Flyway; faça deploy do backend antes (ou junto) do frontend quando houver migração nova.
+- Fotos de perfil são guardadas de forma privada no Blob Storage e servidas pela API.
 
-## 📁 Estrutura do Repositório (resumo)
+## Estrutura do repositório
 
 ```
-/frontend
-  package.json
-  src/
-  public/
-  .env / .env.production
-  Dockerfile
-  nginx.conf
-
-/backend
-  pom.xml
-  src/main/java/
-  src/main/resources/application.properties
-  Dockerfile
-
-/tests
-  perf/
-  security/
-  dependency-scan.sh
-
-railway.json
-nixpacks.toml
-.dockerignore
-.gitignore
+frontend/   React: tela-auth, tela-cuidador, tela-idoso, tela-landing, pages (admin), contexts
+  cypress/  testes end-to-end
+backend/    API Spring Boot (controller, service, security, dto) e migrações Flyway
+tests/      k6, validação de JWT e auditorias de segurança
+docs/       notas de scans de segurança e secrets do CI
+.github/    workflows de CI/CD e scan de segurança
 ```
-## 📬 Contato
-Caso queira suporte, sugestões ou melhorias na documentação, abra uma **issue** ou envie um **PR**.
+
+Dúvidas, sugestões ou correções: abra uma **issue** ou um **PR**.

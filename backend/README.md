@@ -1,123 +1,93 @@
-# 🧓 SeniorPlus API
+# Senior+ · API
 
-**API RESTful para gerenciamento de idosos, cuidadores, medicamentos, consultas e exames.**
-*Segurança com JWT • MongoDB • Documentação com Swagger*
+API REST do Senior+ para gestão de idosos e cuidadores: contas e vínculos, medicamentos com lembretes por WhatsApp, eventos, mensagens, contatos de emergência, anexos, fotos de perfil e administração.
 
----
+Stack: Java 21, Spring Boot, Spring Security + JWT, Spring Data JPA, Flyway, MySQL, Azure Blob/Queue Storage, Spring Mail + Thymeleaf. Visão geral do sistema, CI/CD e deploy: [README da raiz](../README.md).
 
-## 🚀 Tecnologias Utilizadas
+## Executar
 
-| Tecnologia               | Descrição                           |
-|--------------------------|-------------------------------------|
-| 🌐 Spring Boot           | Framework principal                 |
-| 🍃 Spring Data MongoDB   | Integração com MongoDB              |
-| 🔐 Spring Security + JWT | Segurança e autenticação            |
-| 📩 Spring Mail + Thymeleaf | Reset de senha por email         |
-| ✅ Bean Validation        | Validação de dados                  |
-| 🦾 Lombok                | Redução de boilerplate              |
-| 📘 Swagger UI            | Documentação interativa             |
+Pré-requisito: JDK 21. Use o Maven Wrapper deste diretório.
 
-🔗 Veja todas as dependências no [`pom.xml`](pom.xml)
+```powershell
+$env:SPRING_DATASOURCE_URL = "jdbc:mysql://localhost:3306/seniorplus"
+$env:SPRING_DATASOURCE_USERNAME = "usuario"
+$env:SPRING_DATASOURCE_PASSWORD = "senha"
+$env:JWT_SECRET = "um-segredo-longo-e-aleatorio"
+.\mvnw.cmd spring-boot:run
+```
 
----
+No Linux/macOS: `export` no lugar de `$env:` e `./mvnw spring-boot:run`. A API sobe na porta 8080 (`PORT`). As migrações em `src/main/resources/db/migration` rodam automaticamente no início.
 
-## 🔐 Autenticação & Segurança
+Nunca grave credenciais em arquivos versionados.
 
-- ✅ Autenticação via **JWT**
-- 🔐 Endpoints protegidos com Spring Security
-- 🔓 Rotas públicas:
-  - `/api/v1/auth/**`
-  - `/api/v1/reset-senha/**`
-  - Swagger UI
+## Testes
 
-## ⏰ Lembretes de Medicamentos
+```powershell
+.\mvnw.cmd verify
+```
 
-No Docker Compose, o agendador publica lembretes na fila durável `seniorplus.medication-reminders`. O consumidor envia pelo WhatsApp; falhas são tentadas até três vezes e, depois, encaminhadas para `seniorplus.medication-reminders.dlq`. A tabela `medication_reminder_deliveries` registra chaves já entregues para evitar reenvio em redelivery.
+Os testes usam H2 em memória (`src/test/resources/application.properties`) e simulam Azure Blob/Queue, e-mail e WhatsApp; não acessam serviços reais. O CI executa `mvn -pl backend -am verify`.
 
-Para habilitar fora do Compose, configure `APP_REMINDERS_RABBITMQ_ENABLED=true` e as variáveis `SPRING_RABBITMQ_HOST`, `SPRING_RABBITMQ_PORT`, `SPRING_RABBITMQ_USERNAME` e `SPRING_RABBITMQ_PASSWORD`. Com a flag desativada, o backend mantém o envio direto como fallback.
+## Configuração
 
-Com `AZURE_STORAGE_CONNECTION_STRING` configurada, a fila Azure tem prioridade; seu nome vem de `AZURE_STORAGE_QUEUE_NAME` (padrão `lembretes-medicacao`). Os lembretes são publicados no horário previsto, não no cadastro; o consumidor verifica a fila periodicamente. Após três tentativas malsucedidas, o lembrete é transferido para a fila de falhas `AZURE_STORAGE_FAILED_QUEUE_NAME` (padrão `lembretes-medicacao-failed`), criada se necessário. Se a transferência falhar, ele permanece na fila original para nova tentativa. Lembretes expirados não são enviados com atraso. A consulta de filas no painel administrativo mostra contagens aproximadas, não uma confirmação de envio. Para o WhatsApp, configure `ZAP_WHATSAPP_APIKEY` e `ZAP_WHATSAPP_TELEFONE` apenas para o número autorizado correspondente; a chave do CallMeBot é vinculada ao destinatário e não deve ser compartilhada no chat.
+| Variável | Descrição |
+|---|---|
+| `SPRING_DATASOURCE_URL`, `_USERNAME`, `_PASSWORD` | Banco MySQL |
+| `JWT_SECRET`, `JWT_EXPIRATION_MINUTES` | Assinatura e validade do token |
+| `APP_FRONTEND_URL` | URL do frontend nos links de e-mail |
+| `APP_TIME_ZONE` | Fuso dos lembretes (padrão `America/Sao_Paulo`) |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | E-mail de redefinição de senha |
+| `AZURE_STORAGE_CONNECTION_STRING` | Habilita Blob e Queue Storage |
+| `AZURE_STORAGE_CONTAINER_NAME` | Contêiner de anexos (padrão `anexos-seniorplus`) |
+| `AZURE_STORAGE_QUEUE_NAME` | Fila de lembretes (padrão `lembretes-medicacao`) |
+| `AZURE_STORAGE_FAILED_QUEUE_NAME` | Fila de falhas (padrão `lembretes-medicacao-failed`); diferente da principal |
+| `ZAP_WHATSAPP_APIKEY`, `ZAP_WHATSAPP_TELEFONE` | Chave CallMeBot e o telefone a que pertence |
+| `APP_REMINDERS_RABBITMQ_ENABLED`, `SPRING_RABBITMQ_*` | Fila RabbitMQ opcional (desligada por padrão) |
+| `ADMIN_BOOTSTRAP_PASSWORD`, `_EMAIL`, `_NAME` | Primeiro administrador; remova a senha após o primeiro boot |
 
----
+## Endpoints
 
-## 📬 Principais Endpoints REST
+Todos usam JWT (`Authorization: Bearer <token>`), exceto `/api/v1/auth/**`, `/api/v1/public/**`, `/api/v1/reset-senha/**`, a documentação Swagger/OpenAPI, `/health` e `/actuator/**` (o `application.properties` expõe apenas `health` e `info`).
 
-### 🔑 Autenticação
+| Prefixo | Assunto |
+|---|---|
+| `/api/v1/auth` | Cadastro (com aceite dos termos), login e conta atual |
+| `/api/v1/reset-senha` | Solicitar e confirmar redefinição de senha |
+| `/api/v1/idoso`, `/api/v1/cuidador` | Dados do idoso e do cuidador |
+| `/api/v1/caregiver-profile` | Perfil do cuidador |
+| `/api/v1/vinculos` | Solicitações e vínculos idoso–cuidador |
+| `/api/v1` (medicamentos, eventos) | Medicamentos e agenda por idoso |
+| `/api/v1/consulta`, `/api/v1/exame` | Consultas e exames |
+| `/api/v1/mensagens` | Chat |
+| `/api/v1/idosos/{cpf}/contatos-emergencia` | Contatos de emergência |
+| `/api/v1/idosos/{cpf}/anexos` | Anexos no Blob Storage |
+| `/api/v1/profile-images` | Fotos de perfil privadas |
+| `/api/v1/admin` | Contas, vínculos e fila de lembretes (somente `ROLE_ADMIN`) |
+| `/api/whatsapp` | Envio por CallMeBot |
 
-POST /api/v1/auth/register     → Registro de usuário<br>
-POST /api/v1/auth/login        → Login com retorno de JWT<br>
+A documentação interativa (Swagger UI) está em `/swagger-ui/index.html` (o atalho `/swagger-ui.html` redireciona para ela) e o JSON OpenAPI em `/v3/api-docs`. Em produção: https://app-seniorplus-api-adh9g3ehane3gucn.eastus-01.azurewebsites.net/swagger-ui/index.html. Para testar rotas protegidas, faça login em `/api/v1/auth/login` e informe o token no botão **Authorize**. O acesso aos dados de um idoso é limitado ao próprio idoso e aos cuidadores vinculados.
 
-O cadastro exige `aceitaTermos: true` e `versaoTermos: "1.0-minuta"`. A versão e o horário do aceite são gravados no servidor; contas anteriores permanecem sem registro de aceite. Os termos atuais são uma minuta e precisam de revisão jurídica antes do uso em produção.
+## Lembretes de medicação
 
-O perfil compartilhado do cuidador autenticado pode ser consultado e atualizado por `GET` e `PUT /api/v1/caregiver-profile`. Perfis antigos armazenados apenas no navegador são mantidos localmente até que o cuidador os salve.
+1. A cada minuto, o agendador verifica os medicamentos ativos com notificação ligada e, no horário previsto, publica o lembrete na fila Azure `lembretes-medicacao`.
+2. O consumidor lê a fila a cada 10 segundos (`app.reminders.azure.poll-delay-ms`) e envia o WhatsApp ao idoso via CallMeBot.
+3. Se falhar, a mensagem reaparece após 5 minutos. Na terceira falha vai para `lembretes-medicacao-failed` (criada se necessário); se a transferência falhar, a original permanece. Lembretes com mais de 6 minutos de atraso não são enviados.
+4. A tabela `medication_reminder_deliveries` registra o que já foi entregue e evita reenvio.
 
-Novas fotos de perfil são gravadas em `perfis/idoso/` ou `perfis/cuidador/` no contêiner privado configurado em `AZURE_STORAGE_CONTAINER_NAME` (padrão `anexos-seniorplus`), e lidas pela API autenticada apenas pelo titular ou por pessoas vinculadas. Fotos antigas permanecem compatíveis e são enviadas ao contêiner quando salvas novamente. O Azure Storage deve estar configurado e o contêiner criado; a aplicação não exige acesso público aos blobs.
+`ZAP_WHATSAPP_APIKEY` só é usada quando o telefone do idoso é igual a `ZAP_WHATSAPP_TELEFONE`. Sem essa correspondência, o código tenta uma chave legada guardada no cadastro do idoso e falha se ela não existir. A consulta de filas no painel admin mostra contagens aproximadas, não confirmação de envio.
 
-O desvinculamento revoga os pedidos aceitos do cuidador correspondente e remove o vínculo principal apenas quando pertence a esse cuidador. Medicamentos e eventos são consultados por CPF do idoso e exigem autorização. No navegador, os dados locais usam escopo de conta e idoso; históricos antigos guardados somente por CPF não são migrados automaticamente, pois não é possível determinar com segurança a conta responsável. O histórico de doses continua local ao navegador e não é sincronizado entre contas ou dispositivos.
+Sem `AZURE_STORAGE_CONNECTION_STRING`, o envio é direto, sem fila. Com `APP_REMINDERS_RABBITMQ_ENABLED=true`, usa RabbitMQ (o `docker-compose.yml` da raiz sobe esse cenário local).
 
-O administrador inicial é criado na primeira inicialização sem administrador existente, usando `ADMIN_BOOTSTRAP_PASSWORD` (mínimo 12 caracteres) e, opcionalmente, `ADMIN_BOOTSTRAP_EMAIL`. Alterar a variável posteriormente não redefine a senha de uma conta já criada.
+## Estrutura
 
----
-
-### 🔁 Reset de Senha
-
-POST /api/v1/reset-senha/solicitar  → Solicita redefinição de senha<br>
-POST /api/v1/reset-senha/resetar    → Redefine senha com token<br>
-
----
-
-### 👵 Idoso
-
-GET    /api/v1/idoso<br>
-GET    /api/v1/idoso/{cpf}<br>
-POST   /api/v1/idoso<br>
-DELETE /api/v1/idoso/{cpf}<br>
-
----
-
-### 🧑‍⚕️ Cuidador
-
-GET    /api/v1/cuidador<br>
-GET    /api/v1/cuidador/{cpf}<br>
-POST   /api/v1/cuidador<br>
-PUT    /api/v1/cuidador/{cpf}<br>
-DELETE /api/v1/cuidador/{cpf}<br>
-
----
-
-### 💊 Medicamento
-
-GET    /api/v1/medicamentos<br>
-GET    /api/v1/medicamentos/{cpf}<br>
-POST   /api/v1/medicamentos<br>
-PUT    /api/v1/medicamentos/{cpf}<br>
-DELETE /api/v1/medicamentos/{cpf}<br>
-
----
-
-### 📅 Consulta
-
-GET    /api/v1/consulta<br>
-GET    /api/v1/consulta/{cpf}<br>
-POST   /api/v1/consulta<br>
-PUT    /api/v1/consulta/{cpf}<br>
-DELETE /api/v1/consulta/{cpf}<br>
-
----
-
-### 🧪 Exame Médico
-
-GET    /api/v1/exame<br>
-GET    /api/v1/exame/{cpf}<br>
-POST   /api/v1/exame<br>
-PUT    /api/v1/exame/{cpf}<br>
-DELETE /api/v1/exame/{cpf}<br>
-
----
-
-### 📍 Endereço
-
-GET    /endereco<br>
-GET    /endereco/{cpf}<br>
-POST   /endereco<br>
-DELETE /endereco/{cpf}<br>
+```
+src/main/java/org/example/seniorplus/
+  controller/  endpoints REST
+  service/     regras de negócio, e-mail, Azure e lembretes
+  security/    JWT e autorização
+  repository/  Spring Data JPA
+  domain/ model/ dto/  entidades e contratos
+src/main/resources/
+  db/migration/  migrações Flyway
+  templates/     e-mail de redefinição de senha
+```
