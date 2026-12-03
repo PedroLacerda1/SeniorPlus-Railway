@@ -74,6 +74,7 @@ function Login() {
   return (
   <div className="auth-container" role="main" aria-label="Área de autenticação">
       <div className="auth-card">
+        <Link to="/" className="auth-back-link">← Voltar para a página inicial</Link>
         <div className="auth-logo">
           <svg
             xmlns="http://www.w3.org/2000/svg"

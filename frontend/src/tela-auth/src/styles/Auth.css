@@ -370,6 +370,21 @@ body.auth-page {
   text-decoration: none;
 }
 
+.auth-back-link {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  color: #0aa174;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-back-link:hover {
+  background-color: rgba(10, 161, 116, 0.1);
+}
+
 .auth-error {
   background: rgba(239, 68, 68, 0.12);
   color: #b91c1c;

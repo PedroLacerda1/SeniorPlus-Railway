@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { useNavigate } from "react-router-dom"
 import { useAuth } from "../tela-auth/src/contexts/AuthContext"
 import { api } from "../tela-auth/src/services/api"
 import "./AdminDashboard.css"
@@ -19,7 +20,13 @@ const formatDate = (value) => {
 }
 
 function AdminDashboard() {
-  const { currentUser } = useAuth()
+  const { currentUser, logout } = useAuth()
+  const navigate = useNavigate()
+
+  const handleLogout = async () => {
+    await logout()
+    navigate("/login", { replace: true })
+  }
   const [users, setUsers] = useState([])
   const [links, setLinks] = useState([])
   const [query, setQuery] = useState("")
@@ -171,6 +178,7 @@ function AdminDashboard() {
         <div className="admin-identity">
           <span>{currentUser?.name || currentUser?.email}</span>
           <small>{roleLabel}</small>
+          <button type="button" className="admin-secondary-button" onClick={handleLogout}>Sair</button>
         </div>
       </header>
 
