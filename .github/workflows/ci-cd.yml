@@ -75,13 +75,17 @@ jobs:
         run: npm run build
 
       - name: Cypress end-to-end tests
-        uses: cypress-io/github-action@v6
-        with:
-          working-directory: ${{ env.FRONTEND_DIR }}
-          install: false
-          start: npx --yes serve@14 -s build -l 3000
-          wait-on: http://127.0.0.1:3000
-          wait-on-timeout: 120
+        working-directory: ${{ env.FRONTEND_DIR }}
+        run: |
+          npx --yes serve@14 -s build -l 3000 > serve.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://127.0.0.1:3000/login; then break; fi
+            if [ "$i" -eq 60 ]; then cat serve.log; echo "Servidor não respondeu a tempo"; exit 1; fi
+            sleep 2
+          done
+          npm run cypress:run
 
       - name: Upload Cypress screenshots on failure
         if: failure()
