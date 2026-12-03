@@ -79,12 +79,9 @@ jobs:
         with:
           working-directory: ${{ env.FRONTEND_DIR }}
           install: false
-          start: npm start
+          start: npx --yes serve@14 -s build -l 3000
           wait-on: http://127.0.0.1:3000
           wait-on-timeout: 120
-        env:
-          REACT_APP_API_URL: http://127.0.0.1:3000
-          REACT_APP_ENABLE_API_MOCKS: 'false'
 
       - name: Upload Cypress screenshots on failure
         if: failure()
